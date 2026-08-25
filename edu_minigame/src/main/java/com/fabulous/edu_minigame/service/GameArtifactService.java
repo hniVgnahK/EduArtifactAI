@@ -8,16 +8,13 @@ import com.fabulous.edu_minigame.repository.GameArtifactRepository;
 import com.fabulous.edu_minigame.repository.LectureRepository;
 import com.fabulous.edu_minigame.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.FileSystemResource; // Import mới để đọc file từ ổ cứng
-import org.springframework.http.MediaType;
-import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional; // Import mới cho Rollback
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.io.File;
@@ -29,6 +26,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class GameArtifactService {
     private final LectureRepository lectureRepository;
     private final GameArtifactRepository gameArtifactRepository;
@@ -42,35 +40,43 @@ public class GameArtifactService {
     private String pythonApiUrl;
 
     /**
-     * Hàm chính xử lý nghiệp vụ: Nhận file -> Gọi AI -> Lưu Database
+     * Xu ly nghiep vu chinh: Nhan file bai giang -> Goi AI Gemini -> Luu GameArtifact vao DB.
+     * Transaction dam bao rollback neu co bat ky loi nao xay ra.
      */
-    // THÊM @Transactional: Đảm bảo Rollback toàn bộ DB nếu có bất kỳ lỗi (Exception) nào xảy ra
     @Transactional(rollbackFor = Exception.class)
     public GameArtifact generateGameFromLecture(
             MultipartFile file, String title, int numQuestions, int timePerQuestion,
             String difficulty, String language, String focusArea) throws IOException {
 
-        // 1. Lưu file bài giảng vào máy chủ và lưu thông tin Lecture vào DB
-        Lecture savedLecture = saveLectureLocally(file, title);
+        log.info("Bat dau tao game tu file bai giang: title={}, numQuestions={}, difficulty={}, language={}",
+                title, numQuestions, difficulty, language);
 
-        // 2. Gửi file (đã lưu trên ổ cứng) sang Python FastAPI
-        // Truyền đường dẫn file vật lý (savedLecture.getFilePath()) thay vì biến file gốc
+        // 1. Luu file bai giang vao may chu, luu thong tin Lecture vao DB
+        Lecture savedLecture = saveLectureLocally(file, title);
+        log.info("Da luu lecture: id={}, filePath={}", savedLecture.getId(), savedLecture.getFilePath());
+
+        // 2. Goi Python AI Service (Gemini) de sinh noi dung game
         AiGameResponse aiResponse = callPythonAiService(
                 savedLecture.getFilePath(), file.getOriginalFilename(),
                 numQuestions, timePerQuestion, difficulty, language, focusArea);
+        log.info("AI tra ve ket qua: title={}, artifactType={}",
+                aiResponse.getTitle(), aiResponse.getArtifactType());
 
-        // 3. Lưu kết quả Game Artifact do AI trả về vào Database
+        // 3. Luu GameArtifact vao Database
         GameArtifact gameArtifact = new GameArtifact();
         gameArtifact.setTitle(aiResponse.getTitle());
         gameArtifact.setArtifactType(aiResponse.getArtifactType());
         gameArtifact.setContentJson(aiResponse.getContentJson());
         gameArtifact.setLecture(savedLecture);
 
-        return gameArtifactRepository.save(gameArtifact);
+        GameArtifact savedArtifact = gameArtifactRepository.save(gameArtifact);
+        log.info("Tao game thanh cong - artifact ID: {}", savedArtifact.getId());
+
+        return savedArtifact;
     }
 
     /**
-     * Hàm phụ trợ 1: Lưu file vật lý và tạo bản ghi Lecture (Không thay đổi)
+     * Luu file vat ly vao thu muc upload va tao ban ghi Lecture.
      */
     private Lecture saveLectureLocally(MultipartFile file, String title) throws IOException {
         Path uploadPath = Paths.get(uploadDir);
@@ -86,7 +92,7 @@ public class GameArtifactService {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         String currentEmail = authentication.getName();
         User currentUser = userRepository.findByEmail(currentEmail)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy người dùng hiện tại"));
+                .orElseThrow(() -> new IllegalArgumentException("Khong tim thay nguoi dung hien tai"));
 
         Lecture lecture = new Lecture();
         lecture.setTitle(title);
@@ -97,16 +103,16 @@ public class GameArtifactService {
     }
 
     /**
-     * Hàm phụ trợ 2: Giao tiếp với Python FastAPI bằng WebClient
+     * Giao tiep voi Python FastAPI qua WebClient (multipart/form-data).
      */
     private AiGameResponse callPythonAiService(
             String filePath, String originalFileName, int numQuestions, int timePerQuestion,
             String difficulty, String language, String focusArea) throws IOException {
 
-        // CÁCH MỚI: Đọc file thành mảng byte để tránh lỗi chia sẻ bộ nhớ của Java NIO trên Windows
+        // Doc file thanh mang byte de tranh loi chia se bo nho Java NIO tren Windows
         byte[] fileBytes = Files.readAllBytes(Paths.get(filePath));
 
-        // Tạo một ByteArrayResource và ghi đè tên file để Python có thể nhận diện được đuôi file
+        // ByteArrayResource kem filename de Python nhan dien duoi file
         org.springframework.core.io.ByteArrayResource resource = new org.springframework.core.io.ByteArrayResource(fileBytes) {
             @Override
             public String getFilename() {
@@ -115,8 +121,6 @@ public class GameArtifactService {
         };
 
         org.springframework.http.client.MultipartBodyBuilder builder = new org.springframework.http.client.MultipartBodyBuilder();
-
-        // Đính kèm mảng byte an toàn vào gói gửi đi
         builder.part("file", resource);
         builder.part("num_questions", numQuestions);
         builder.part("time_per_question", timePerQuestion);
@@ -124,12 +128,17 @@ public class GameArtifactService {
         builder.part("language", language);
         builder.part("focus_area", focusArea);
 
-        return webClient.post()
-                .uri(pythonApiUrl)
-                .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
-                .body(org.springframework.web.reactive.function.BodyInserters.fromMultipartData(builder.build()))
-                .retrieve()
-                .bodyToMono(AiGameResponse.class)
-                .block();
+        try {
+            return webClient.post()
+                    .uri(pythonApiUrl)
+                    .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
+                    .body(org.springframework.web.reactive.function.BodyInserters.fromMultipartData(builder.build()))
+                    .retrieve()
+                    .bodyToMono(AiGameResponse.class)
+                    .block();
+        } catch (Exception e) {
+            log.error("Loi khi goi Python AI Service tai URL={}: {}", pythonApiUrl, e.getMessage(), e);
+            throw e;
+        }
     }
 }

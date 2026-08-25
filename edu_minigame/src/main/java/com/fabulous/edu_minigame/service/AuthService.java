@@ -9,6 +9,7 @@ import com.fabulous.edu_minigame.repository.UserRepository;
 import com.fabulous.edu_minigame.security.CustomUserDetails;
 import com.fabulous.edu_minigame.security.JwtUtil;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserDetailsService userDetailsService;
@@ -25,35 +27,42 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
-    // LUỒNG ĐĂNG KÝ
+    /**
+     * Dang ky tai khoan moi. Tao User voi role EDUCATOR va tra ve JWT token.
+     */
     public AuthResponse register(RegisterRequest request) {
-        // 1. Kiểm tra trùng lặp
+        // 1. Kiem tra trung lap
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("Email đã được sử dụng!");
+            log.warn("Dang ky that bai - email da ton tai: {}", request.getEmail());
+            throw new IllegalArgumentException("Email da duoc su dung!");
         }
         if (userRepository.existsByUsername(request.getUsername())) {
-            throw new IllegalArgumentException("Tên đăng nhập đã tồn tại!");
+            log.warn("Dang ky that bai - ten dang nhap da ton tai: {}", request.getUsername());
+            throw new IllegalArgumentException("Ten dang nhap da ton tai!");
         }
 
-        // 2. Tạo đối tượng User mới
+        // 2. Tao doi tuong User moi
         User user = new User();
         user.setEmail(request.getEmail());
         user.setUsername(request.getUsername());
-        user.setPassword(passwordEncoder.encode(request.getPassword())); // Mã hóa mật khẩu
-        user.setRole(Role.EDUCATOR); // Mặc định là Giảng viên
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setRole(Role.EDUCATOR);
 
-        // 3. Lưu vào database
         userRepository.save(user);
+        log.info("Dang ky thanh cong - email: {}", request.getEmail());
 
-        // 4. Sinh Token trực tiếp sau khi đăng ký thành công
+        // 3. Sinh JWT token
         UserDetails userDetails = new CustomUserDetails(user);
         String token = jwtUtil.generateToken(userDetails);
 
-        return new AuthResponse(token, "Đăng ký thành công!");
+        return new AuthResponse(token, "Dang ky thanh cong!");
     }
 
+    /**
+     * Xac thuc nguoi dung va tra ve JWT token.
+     */
     public AuthResponse login(AuthRequest request) {
-        // Sử dụng email thay cho username để xác thực
+        // Xac thuc qua Spring Security
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.getEmail(),
@@ -61,10 +70,11 @@ public class AuthService {
                 )
         );
 
-        // Nếu xác thực thành công, tiếp tục sinh Token
+        log.info("Dang nhap thanh cong - email: {}", request.getEmail());
+
         final UserDetails userDetails = userDetailsService.loadUserByUsername(request.getEmail());
         final String token = jwtUtil.generateToken(userDetails);
 
-        return new AuthResponse(token, "Đăng nhập thành công!");
+        return new AuthResponse(token, "Dang nhap thanh cong!");
     }
 }

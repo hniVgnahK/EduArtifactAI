@@ -1,78 +1,109 @@
+import logging
 import os
+import re
 import json
-import re           # Import thư viện xử lý chuỗi Regex
-import traceback    # Import thư viện in chi tiết lỗi
 from google import genai
 from google.genai import types
 
-# Khởi tạo Client theo chuẩn SDK mới
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+from app.schemas.ai_schemas import AIMinigameResponse, AIQuestion
+
+logger = logging.getLogger(__name__)
+
+# Khoi tao Client theo chuan SDK moi (lazy load de tranh loi import khi test)
+_client: genai.Client | None = None
+
+
+def _get_client() -> genai.Client:
+    """Lazy load Gemini client de tranh loi khi test don vi khong can API."""
+    global _client
+    if _client is None:
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            raise RuntimeError("GEMINI_API_KEY chua duoc set trong bien moi truong")
+        _client = genai.Client(api_key=api_key)
+    return _client
+
 
 async def generate_minigame_from_text(
     text: str, num_questions: int, time_per_question: int,
     difficulty: str, language: str, focus_area: str
 ) -> dict:
-    
+    """
+    Sinh Speed Quiz (SPEED_QUIZ) tu van ban bai giang.
+    Tra ve dict tuong thich voi AiGameResponse.java:
+        {"title", "artifactType", "contentJson"}
+    """
     prompt = f"""
-    Bạn là một chuyên gia thiết kế chương trình giảng dạy và tạo trò chơi giáo dục xuất sắc.
-    Hãy đọc kỹ nội dung bài giảng dưới đây và tạo ra một trò chơi trắc nghiệm nhanh (Speed Quiz).
-    
-    YÊU CẦU CẤU HÌNH:
-    - Số lượng câu hỏi: Chính xác {num_questions} câu.
-    - Mức độ khó: {difficulty}. (Hãy điều chỉnh từ vựng và độ nhiễu của đáp án cho phù hợp).
-    - Ngôn ngữ đầu ra: {language}.
-    - Trọng tâm kiến thức: {focus_area}.
-    - Thời gian mỗi câu: {time_per_question} giây. (RẤT QUAN TRỌNG: Hãy tinh chỉnh độ dài của câu hỏi và đáp án sao cho người chơi có thể đọc và hiểu kịp trong giới hạn thời gian này).
-    
-    YÊU CẦU BẮT BUỘC:
-    1. Mỗi câu hỏi phải có chính xác 4 lựa chọn (options).
-    2. Chỉ định đúng chỉ số của câu trả lời đúng (answer_index từ 0 đến 3).
-    3. TRẢ VỀ KẾT QUẢ DƯỚI DẠNG CHUỖI JSON THEO ĐÚNG CẤU TRÚC MẪU SAU (Không thêm bất kỳ văn bản giải thích nào khác):
+    Ban la mot chuyen gia thiet ke chuong trinh giang day va tao tro choi giao duc xuat sac.
+    Hay doc ky noi dung bai giang duoi day va tao ra mot tro choi trac nghiem nhanh (Speed Quiz).
+
+    YEU CAU CAU HINH:
+    - So luong cau hoi: Chinh xac {num_questions} cau.
+    - Muc do kho: {difficulty}. (Hay dieu chinh tu vung va do nhieu cua dap an cho phu hop).
+    - Ngon ngu dau ra: {language}.
+    - Trong tam kien thuc: {focus_area}.
+    - Thoi gian moi cau: {time_per_question} giay. (RAT QUAN TRONG: Hay tinh chinh do dai cua cau hoi va dap an sao cho nguoi choi co the doc va hieu kip trong gioi han thoi gian nay).
+
+    YEU CAU BAT BUOC:
+    1. Moi cau hoi phai co chinh xac 4 lua chon (options).
+    2. Chi dinh dung chi so cua cau tra loi dung (answer_index tu 0 den 3).
+    3. TRA VE KET QUA DUOI DANG CHUOI JSON THEO DUNG CAU TRUC MAU SAU (Khong them bat ky van ban giai thich nao khac):
     {{
-        "title": "Tiêu đề trò chơi",
+        "title": "Tieu de tro choi",
         "questions": [
             {{
-                "question": "Nội dung câu hỏi?",
-                "options": ["Lựa chọn 1", "Lựa chọn 2", "Lựa chọn 3", "Lựa chọn 4"],
+                "question": "Noi dung cau hoi?",
+                "options": ["Lua chon 1", "Lua chon 2", "Lua chon 3", "Lua chon 4"],
                 "answer_index": 0
             }}
         ]
     }}
-    
-    NỘI DUNG BÀI GIẢNG:
+
+    NOI DUNG BAI GIANG:
     {text}
     """
 
+    logger.info(
+        "Bat dau goi Gemini - num_questions=%d, difficulty=%s, language=%s, do dai text=%d ky tu",
+        num_questions, difficulty, language, len(text),
+    )
+
     try:
-        # 1. Dùng client.aio để gọi API bất đồng bộ chuẩn xác
-        response = await client.aio.models.generate_content(
+        # Dung client.aio de goi API bat dong bo
+        response = await _get_client().aio.models.generate_content(
             model='gemini-3.6-flash',
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
-                temperature=0.7 
+                temperature=0.7
             )
         )
-        
+
         raw_text = response.text
-        
-        # 2. Làm sạch chuỗi: Cắt bỏ các thẻ markdown ```json nếu AI lỡ thêm vào
+        logger.debug("Raw AI response (first 200 chars): %s", raw_text[:200])
+
+        # Lam sach chuoi: Cat bo cac the markdown ```json neu AI lo them vao
         match = re.search(r"```(?:json)?(.*?)```", raw_text, re.DOTALL)
         if match:
             raw_text = match.group(1).strip()
-            
-        # 3. Phân tích chuỗi JSON an toàn
+
         ai_result = json.loads(raw_text.strip())
-        
-        final_response = {
-            "title": ai_result.get("title", "Speed Quiz"),
-            "artifactType": "SPEED_QUIZ",
-            "contentJson": json.dumps(ai_result.get("questions", []), ensure_ascii=False)
-        }
-        
-        return final_response
-        
+
+        # Validate danh sach cau hoi qua Pydantic (Pydantic se nem ValidationError neu loi)
+        questions_data = ai_result.get("questions", [])
+        validated_questions = [AIQuestion(**q) for q in questions_data]
+        logger.info("Gemini tra ve %d cau hoi hop le", len(validated_questions))
+
+        # Validate toan bo response qua Pydantic model
+        response_model = AIMinigameResponse(
+            title=ai_result.get("title", "Speed Quiz"),
+            artifactType="SPEED_QUIZ",
+            contentJson=json.dumps(
+                [q.model_dump() for q in validated_questions], ensure_ascii=False
+            ),
+        )
+        return response_model.model_dump()
+
     except Exception as e:
-        # In toàn bộ chi tiết lỗi ra Terminal để chúng ta dễ dàng bắt bệnh
-        traceback.print_exc()
-        raise Exception(f"Lỗi khi xử lý AI: {str(e)}")
+        logger.exception("Loi khi xu ly AI: %s", e)
+        raise Exception(f"Loi khi xu ly AI: {e}") from e

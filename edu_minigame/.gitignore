@@ -33,3 +33,6 @@ build/
 .vscode/
 
 application.properties
+
+# Environment variables - chua secret, KHONG duoc commit
+.env

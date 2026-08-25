@@ -1,14 +1,20 @@
+import logging
 from fastapi import APIRouter, UploadFile, File, HTTPException, Form
-from app.services.document_service import extract_text_from_file
-from app.services.ai_service import generate_minigame_from_text
 
-# Khởi tạo bộ điều hướng API
+from app.schemas.ai_schemas import AIMinigameResponse
+from app.services.ai_service import generate_minigame_from_text
+from app.services.document_service import extract_text_from_file
+
+logger = logging.getLogger(__name__)
+
+# Khoi tao bo dieu huong API
 router = APIRouter(prefix="/api/ai", tags=["AI Generation"])
 
-@router.post("/generate")
+
+@router.post("/generate", response_model=AIMinigameResponse)
 async def generate_artifact(
     file: UploadFile = File(...),
-    # Nhận thêm các biến Form từ máy chủ Java gửi sang (kèm giá trị mặc định an toàn)
+    # Nhan them cac bien Form tu may chu Java gui sang (kem gia tri mac dinh an toan)
     num_questions: int = Form(5),
     time_per_question: int = Form(15),
     difficulty: str = Form("Trung bình"),
@@ -16,30 +22,37 @@ async def generate_artifact(
     focus_area: str = Form("Tổng hợp kiến thức cốt lõi")
 ):
     """
-    API nhận file bài giảng và các cấu hình tùy chọn để tạo trò chơi trắc nghiệm.
+    API nhan file bai giang va cac cau hinh tuy chon de tao Speed Quiz.
+
+    Response se duoc Pydantic tu dong validate theo schema AIMinigameResponse.
     """
+    logger.info(
+        "Nhan yeu cau /api/ai/generate - filename=%s, num_questions=%d, difficulty=%s, language=%s",
+        file.filename, num_questions, difficulty, language,
+    )
+
     try:
-        # 1. Bóc tách chữ
+        # 1. Trich xuat van ban tu file PDF/PPTX
         text_content = await extract_text_from_file(file)
-        
+
         if not text_content or text_content.isspace():
-            raise ValueError("Không thể trích xuất văn bản. Hãy đảm bảo file có chứa chữ.")
-            
-        # 2. Gửi văn bản và các tùy chọn cấu hình cho Gemini AI
+            raise ValueError("Khong the trich xuat van ban. Hay dam bao file co chua chu.")
+
+        # 2. Gui van ban va cac tuy chon cau hinh cho Gemini AI
         ai_result = await generate_minigame_from_text(
             text=text_content,
             num_questions=num_questions,
             time_per_question=time_per_question,
             difficulty=difficulty,
             language=language,
-            focus_area=focus_area
+            focus_area=focus_area,
         )
-        
-        # 3. Trả kết quả JSON
         return ai_result
 
     except ValueError as ve:
+        logger.warning("Validation loi: %s", ve)
         raise HTTPException(status_code=400, detail=str(ve))
-        
+
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Lỗi khi xử lý AI: {str(e)}")
+        logger.exception("Loi khi xu ly AI: %s", e)
+        raise HTTPException(status_code=500, detail=f"Loi khi xu ly AI: {str(e)}")

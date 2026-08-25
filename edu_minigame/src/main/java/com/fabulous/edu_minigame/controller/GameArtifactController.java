@@ -1,8 +1,10 @@
 package com.fabulous.edu_minigame.controller;
 
+import com.fabulous.edu_minigame.dto.Response.ApiResponse;
 import com.fabulous.edu_minigame.entity.GameArtifact;
 import com.fabulous.edu_minigame.service.GameArtifactService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,37 +18,38 @@ import java.io.IOException;
 @RestController
 @RequestMapping("/api/artifacts")
 @RequiredArgsConstructor
+@Slf4j
 public class GameArtifactController {
     private final GameArtifactService gameArtifactService;
 
     /**
-     * API tải file bài giảng lên và tạo minigame tự động
+     * API tai file bai giang len va tao minigame tu dong bang AI (Gemini).
      *
-     * @param file File bài giảng (PDF/PPTX)
-     * @param title Tên của bài giảng do giảng viên nhập
-     * @return GameArtifact chứa toàn bộ cấu trúc trò chơi JSON
+     * @param file File bai giang (PDF/PPTX)
+     * @param title Tieu de bai giang do giang vien nhap
+     * @return ApiResponse bao boc GameArtifact chua cau truc tro choi JSON
      */
     @PostMapping(value = "/generate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<GameArtifact> generateGame(
+    public ResponseEntity<ApiResponse<GameArtifact>> generateGame(
             @RequestParam("file") MultipartFile file,
             @RequestParam("title") String title,
-
-            // Bổ sung 5 tham số cấu hình với giá trị mặc định để tránh lỗi nếu thiếu[cite: 3]
             @RequestParam(value = "numQuestions", defaultValue = "5") int numQuestions,
             @RequestParam(value = "timePerQuestion", defaultValue = "15") int timePerQuestion,
-            @RequestParam(value = "difficulty", defaultValue = "Trung bình") String difficulty,
-            @RequestParam(value = "language", defaultValue = "Tiếng Việt") String language,
-            @RequestParam(value = "focusArea", defaultValue = "Tổng hợp kiến thức cốt lõi") String focusArea
+            @RequestParam(value = "difficulty", defaultValue = "Trung binh") String difficulty,
+            @RequestParam(value = "language", defaultValue = "Tieng Viet") String language,
+            @RequestParam(value = "focusArea", defaultValue = "Tong hop kien thuc cot loi") String focusArea
     ) {
+        log.info("Nhan yeu cau tao game - file={}, title={}, numQuestions={}, difficulty={}, language={}",
+                file.getOriginalFilename(), title, numQuestions, difficulty, language);
+
         try {
-            // Gọi tầng Service để xử lý file và kết nối AI kèm theo các tham số mới[cite: 3]
             GameArtifact artifact = gameArtifactService.generateGameFromLecture(
                     file, title, numQuestions, timePerQuestion, difficulty, language, focusArea);
-            return ResponseEntity.ok(artifact);
+            return ResponseEntity.ok(ApiResponse.success("Tao game thanh cong", artifact));
 
         } catch (IOException e) {
-            // Bắt lỗi trong trường hợp không thể lưu file vào thư mục cục bộ[cite: 3]
-            throw new RuntimeException("Lỗi khi lưu file bài giảng vào máy chủ: " + e.getMessage());
+            log.error("Loi khi luu file bai giang vao may chu: {}", e.getMessage(), e);
+            throw new RuntimeException("Loi khi luu file bai giang vao may chu: " + e.getMessage());
         }
     }
 }
