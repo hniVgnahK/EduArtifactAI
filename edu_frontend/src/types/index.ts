@@ -1,0 +1,135 @@
+// API Response Types - Mapping from Java Backend
+export interface ApiResponse<T> {
+  status: number;
+  message: string;
+  data: T;
+  timestamp: string;
+}
+
+// Auth Types
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface RegisterRequest {
+  username: string;
+  email: string;
+  password: string;
+  confirmPassword?: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  email: string;
+  username: string;
+  role: 'TEACHER' | 'STUDENT';
+}
+
+// Game Artifact Types
+export interface GameArtifact {
+  id: string;
+  title: string;
+  artifactType: string;
+  contentJson: string;
+  lectureTitle?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface GameArtifactList {
+  id: string;
+  title: string;
+  artifactType: string;
+  lectureTitle: string;
+  createdAt: string;
+}
+
+export interface CreateArtifactRequest {
+  file: File;
+  title: string;
+  numQuestions?: number;
+  timePerQuestion?: number;
+  difficulty?: string;
+  language?: string;
+  focusArea?: string;
+}
+
+// Game Room Types
+export interface GameRoom {
+  id: string;
+  roomCode: string;
+  status: 'WAITING' | 'PLAYING' | 'FINISHED';
+  artifactTitle: string;
+  artifactType: string;
+  participantCount: number;
+}
+
+export interface CreateRoomRequest {
+  artifactId: string;
+}
+
+export interface JoinRoomRequest {
+  playerName: string;
+}
+
+export interface JoinRoomResponse {
+  participantId: string;
+  playerName: string;
+  roomCode: string;
+  artifactTitle: string;
+  artifactType: string;
+}
+
+export interface ParticipantScore {
+  id: string;
+  playerName: string;
+  score: number;
+  streak: number;
+  rank?: number;
+}
+
+export interface Leaderboard {
+  roomCode: string;
+  rankings: ParticipantScore[];
+}
+
+// Room Questions - Noi dung game (cau hoi + cau hinh) cho student dang choi
+export interface RoomQuestions {
+  roomCode: string;
+  artifactTitle: string;
+  artifactType: string;
+  contentJson: string;
+}
+
+// Score update payload
+export interface ScoreUpdateRequest {
+  scoreIncrease: number;
+  newStreak: number;
+}
+
+// Speed Quiz Question Structure
+export interface SpeedQuizQuestion {
+  question: string;
+  options: string[];
+  answer_index: number;
+}
+
+export interface SpeedQuizGame {
+  title: string;
+  timePerQuestion: number;
+  questions: SpeedQuizQuestion[];
+}
+
+// Matching Game Structure
+export interface MatchingPair {
+  id: number;
+  term: string;
+  definition: string;
+}
+
+export interface MatchingGame {
+  title: string;
+  time_limit_seconds: number;
+  pairs: MatchingPair[];
+}

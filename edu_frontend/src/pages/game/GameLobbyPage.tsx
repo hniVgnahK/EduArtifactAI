@@ -1,0 +1,274 @@
+import { useState, useEffect, useRef } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { apiService } from '../../services/api';
+import type { GameRoom, JoinRoomRequest, JoinRoomResponse } from '../../types';
+
+const PARTICIPANT_STORAGE_KEY = (roomCode: string) =>
+  `eduartifact_participant_${roomCode}`;
+
+const POLL_INTERVAL_MS = 3000;
+
+interface StoredParticipant {
+  participantId: string;
+  playerName: string;
+}
+
+export default function GameLobbyPage() {
+  const { code } = useParams<{ code: string }>();
+  const navigate = useNavigate();
+  const [room, setRoom] = useState<GameRoom | null>(null);
+  const [playerName, setPlayerName] = useState('');
+  const [joinResponse, setJoinResponse] = useState<JoinRoomResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isJoining, setIsJoining] = useState(false);
+  const [error, setError] = useState('');
+  const pollIntervalRef = useRef<number | null>(null);
+
+  // Khoi tao: load room + kiem tra participant da luu
+  useEffect(() => {
+    if (!code) return;
+    init();
+
+    return () => {
+      if (pollIntervalRef.current !== null) {
+        clearInterval(pollIntervalRef.current);
+      }
+    };
+  }, [code]);
+
+  const init = async () => {
+    if (!code) return;
+
+    // Check xem da join phong nay chua
+    const stored = getStoredParticipant(code);
+    if (stored) {
+      setPlayerName(stored.playerName);
+      await loadRoom();
+      return;
+    }
+
+    await loadRoom();
+  };
+
+  const loadRoom = async () => {
+    if (!code) return;
+    try {
+      const response = await apiService.getRoomByCode(code);
+      setRoom(response.data);
+
+      // Neu room dang PLAYING va da co participant -> chuyen sang play
+      if (response.data.status === 'PLAYING' && getStoredParticipant(code)) {
+        navigate(`/game/${code}/play`);
+        return;
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Room not found');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Polling trang thai phong khi da join
+  useEffect(() => {
+    if (!joinResponse || !code) return;
+
+    pollIntervalRef.current = window.setInterval(async () => {
+      try {
+        const response = await apiService.getRoomByCode(code);
+        if (response.data.status === 'PLAYING') {
+          if (pollIntervalRef.current !== null) {
+            clearInterval(pollIntervalRef.current);
+          }
+          navigate(`/game/${code}/play`);
+        } else if (response.data.status === 'FINISHED') {
+          if (pollIntervalRef.current !== null) {
+            clearInterval(pollIntervalRef.current);
+          }
+          setError('Game da ket thuc.');
+          clearStoredParticipant(code);
+        }
+      } catch (err) {
+        console.error('Loi khi poll phong:', err);
+      }
+    }, POLL_INTERVAL_MS);
+
+    return () => {
+      if (pollIntervalRef.current !== null) {
+        clearInterval(pollIntervalRef.current);
+      }
+    };
+  }, [joinResponse, code, navigate]);
+
+  const handleJoinRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code || !playerName.trim()) return;
+
+    setIsJoining(true);
+    setError('');
+
+    try {
+      const request: JoinRoomRequest = { playerName: playerName.trim() };
+      const response = await apiService.joinRoom(code, request);
+      const joinData = response.data;
+      setJoinResponse(joinData);
+
+      // Luu participantId vao localStorage
+      const stored: StoredParticipant = {
+        participantId: joinData.participantId,
+        playerName: joinData.playerName,
+      };
+      localStorage.setItem(PARTICIPANT_STORAGE_KEY(code), JSON.stringify(stored));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to join room');
+    } finally {
+      setIsJoining(false);
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    const colors: Record<string, string> = {
+      WAITING: 'bg-yellow-100 text-yellow-800',
+      PLAYING: 'bg-green-100 text-green-800',
+      FINISHED: 'bg-gray-100 text-gray-800',
+    };
+    return colors[status] || 'bg-gray-100 text-gray-800';
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-50 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+      </div>
+    );
+  }
+
+  if (error && !room) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-50 flex items-center justify-center">
+        <div className="bg-white rounded-xl shadow-lg p-8 max-w-md w-full text-center">
+          <svg className="mx-auto h-16 w-16 text-red-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Room Not Found</h2>
+          <p className="text-gray-600 mb-6">{error}</p>
+          <button
+            onClick={() => navigate('/')}
+            className="py-2 px-6 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 transition"
+          >
+            Go to Dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (joinResponse) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-50 flex items-center justify-center p-4">
+        <div className="bg-white rounded-xl shadow-lg p-8 max-w-md w-full text-center">
+          <svg className="mx-auto h-16 w-16 text-green-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+          </svg>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Welcome, {joinResponse.playerName}!</h2>
+          <p className="text-gray-600 mb-6">You have joined the game room successfully.</p>
+
+          <div className="bg-gray-50 rounded-lg p-4 mb-6">
+            <p className="text-sm text-gray-500">Game</p>
+            <p className="text-lg font-semibold text-gray-900">{joinResponse.artifactTitle}</p>
+            <p className="text-xs text-gray-500 mt-1">Type: {joinResponse.artifactType}</p>
+          </div>
+
+          <div className="mb-6">
+            <p className="text-sm text-gray-500 mb-2">Waiting for the game to start...</p>
+            <div className="flex justify-center gap-2">
+              <div className="w-3 h-3 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '0s' }}></div>
+              <div className="w-3 h-3 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+              <div className="w-3 h-3 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+            </div>
+          </div>
+
+          <p className="text-sm text-gray-500">
+            Room code: <span className="font-mono font-bold text-primary-600">{joinResponse.roomCode}</span>
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl shadow-lg p-8 max-w-md w-full">
+        <div className="text-center mb-8">
+          <h1 className="text-3xl font-bold text-primary-600 mb-2">EduArtifact</h1>
+          <p className="text-gray-600">Join the Game</p>
+        </div>
+
+        {room && (
+          <div className="mb-6 p-4 bg-gray-50 rounded-lg">
+            <div className="flex justify-between items-center mb-2">
+              <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(room.status)}`}>
+                {room.status === 'WAITING' ? 'Waiting' : room.status === 'PLAYING' ? 'Playing' : 'Finished'}
+              </span>
+              <span className="text-2xl font-mono font-bold text-primary-600">{room.roomCode}</span>
+            </div>
+            <h2 className="text-xl font-semibold text-gray-900">{room.artifactTitle}</h2>
+            <p className="text-sm text-gray-500 mt-1">Type: {room.artifactType}</p>
+          </div>
+        )}
+
+        {error && (
+          <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleJoinRoom}>
+          <div className="mb-6">
+            <label htmlFor="playerName" className="block text-sm font-medium text-gray-700 mb-2">
+              Enter your name
+            </label>
+            <input
+              id="playerName"
+              type="text"
+              required
+              value={playerName}
+              onChange={(e) => setPlayerName(e.target.value)}
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-center text-lg"
+              placeholder="Your name"
+              minLength={2}
+              maxLength={50}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={isJoining || room?.status === 'FINISHED'}
+            className="w-full py-3 px-4 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+          >
+            {isJoining ? 'Joining...' : 'Join Game'}
+          </button>
+        </form>
+
+        <button
+          onClick={() => navigate('/')}
+          className="w-full mt-4 py-2 px-4 text-gray-600 hover:text-gray-900 transition"
+        >
+          Back to Home
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function getStoredParticipant(roomCode: string): StoredParticipant | null {
+  try {
+    const raw = localStorage.getItem(PARTICIPANT_STORAGE_KEY(roomCode));
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearStoredParticipant(roomCode: string) {
+  localStorage.removeItem(PARTICIPANT_STORAGE_KEY(roomCode));
+}

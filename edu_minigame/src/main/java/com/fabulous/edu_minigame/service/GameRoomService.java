@@ -1,0 +1,272 @@
+package com.fabulous.edu_minigame.service;
+
+import com.fabulous.edu_minigame.dto.Request.JoinRoomRequest;
+import com.fabulous.edu_minigame.dto.Response.GameRoomResponse;
+import com.fabulous.edu_minigame.dto.Response.JoinRoomResponse;
+import com.fabulous.edu_minigame.dto.Response.LeaderboardResponse;
+import com.fabulous.edu_minigame.dto.Response.ParticipantScoreResponse;
+import com.fabulous.edu_minigame.dto.Response.RoomQuestionsResponse;
+import com.fabulous.edu_minigame.entity.Enum.RoomStatus;
+import com.fabulous.edu_minigame.entity.GameArtifact;
+import com.fabulous.edu_minigame.entity.GameRoom;
+import com.fabulous.edu_minigame.entity.ParticipantScore;
+import com.fabulous.edu_minigame.exception.ResourceNotFoundException;
+import com.fabulous.edu_minigame.exception.RoomException;
+import com.fabulous.edu_minigame.repository.GameArtifactRepository;
+import com.fabulous.edu_minigame.repository.GameRoomRepository;
+import com.fabulous.edu_minigame.repository.ParticipantScoreRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class GameRoomService {
+    private final GameRoomRepository gameRoomRepository;
+    private final GameArtifactRepository gameArtifactRepository;
+    private final ParticipantScoreRepository participantScoreRepository;
+
+    private static final String ROOM_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final int ROOM_CODE_LENGTH = 6;
+
+    /**
+     * Tao phong choi moi voi ma PIN ngan ngau nhien.
+     */
+    @Transactional
+    public GameRoomResponse createRoom(UUID artifactId) {
+        log.info("Tao phong choi moi cho artifact ID: {}", artifactId);
+
+        GameArtifact artifact = gameArtifactRepository.findById(artifactId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Khong tim thay artifact voi ID: " + artifactId));
+
+        String roomCode = generateUniqueRoomCode();
+
+        GameRoom room = new GameRoom();
+        room.setRoomCode(roomCode);
+        room.setStatus(RoomStatus.WAITING);
+        room.setGameArtifact(artifact);
+
+        GameRoom savedRoom = gameRoomRepository.save(room);
+        log.info("Da tao phong choi thanh cong - roomCode={}, roomId={}", roomCode, savedRoom.getId());
+
+        return mapToResponse(savedRoom);
+    }
+
+    /**
+     * Lay thong tin phong choi theo ma PIN.
+     */
+    @Transactional(readOnly = true)
+    public GameRoomResponse getRoomByCode(String roomCode) {
+        log.info("Tim phong choi theo ma: {}", roomCode);
+
+        GameRoom room = gameRoomRepository.findByRoomCode(roomCode.toUpperCase())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Khong tim thay phong choi voi ma: " + roomCode));
+
+        return mapToResponse(room);
+    }
+
+    /**
+     * Hoc sinh tham gia phong choi.
+     */
+    @Transactional
+    public JoinRoomResponse joinRoom(String roomCode, JoinRoomRequest request) {
+        log.info("Hoc sinh {} tham gia phong {}", request.getPlayerName(), roomCode);
+
+        GameRoom room = gameRoomRepository.findByRoomCode(roomCode.toUpperCase())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Khong tim thay phong choi voi ma: " + roomCode));
+
+        if (room.getStatus() == RoomStatus.FINISHED) {
+            throw new RoomException("Phong choi da ket thuc, khong the tham gia.");
+        }
+
+        ParticipantScore participant = new ParticipantScore();
+        participant.setStudentName(request.getPlayerName());
+        participant.setScore(0);
+        participant.setStreak(0);
+        participant.setGameRoom(room);
+
+        ParticipantScore savedParticipant = participantScoreRepository.save(participant);
+        log.info("Hoc sinh {} da tham gia phong {} thanh cong, participantId={}",
+                request.getPlayerName(), roomCode, savedParticipant.getId());
+
+        return JoinRoomResponse.builder()
+                .participantId(savedParticipant.getId())
+                .playerName(savedParticipant.getStudentName())
+                .roomCode(room.getRoomCode())
+                .artifactTitle(room.getGameArtifact().getTitle())
+                .artifactType(room.getGameArtifact().getArtifactType())
+                .build();
+    }
+
+    /**
+     * Giao vien bat dau tro choi.
+     */
+    @Transactional
+    public GameRoomResponse startGame(String roomCode) {
+        log.info("Giang vien bat dau tro choi: {}", roomCode);
+
+        GameRoom room = gameRoomRepository.findByRoomCode(roomCode.toUpperCase())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Khong tim thay phong choi voi ma: " + roomCode));
+
+        if (room.getStatus() == RoomStatus.PLAYING) {
+            throw new RoomException("Tro choi da duoc bat dau.");
+        }
+
+        if (room.getStatus() == RoomStatus.FINISHED) {
+            throw new RoomException("Tro choi da ket thuc.");
+        }
+
+        room.setStatus(RoomStatus.PLAYING);
+        GameRoom savedRoom = gameRoomRepository.save(room);
+        log.info("Tro choi da bat dau - roomCode={}", roomCode);
+
+        return mapToResponse(savedRoom);
+    }
+
+    /**
+     * Ket thuc tro choi.
+     */
+    @Transactional
+    public GameRoomResponse endGame(String roomCode) {
+        log.info("Ket thuc tro choi: {}", roomCode);
+
+        GameRoom room = gameRoomRepository.findByRoomCode(roomCode.toUpperCase())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Khong tim thay phong choi voi ma: " + roomCode));
+
+        if (room.getStatus() == RoomStatus.FINISHED) {
+            throw new RoomException("Tro choi da duoc ket thuc.");
+        }
+
+        room.setStatus(RoomStatus.FINISHED);
+        GameRoom savedRoom = gameRoomRepository.save(room);
+        log.info("Tro choi da ket thuc - roomCode={}", roomCode);
+
+        return mapToResponse(savedRoom);
+    }
+
+    /**
+     * Lay bang xep hang cua phong choi.
+     */
+    @Transactional(readOnly = true)
+    public LeaderboardResponse getLeaderboard(String roomCode) {
+        log.info("Lay bang xep hang phong: {}", roomCode);
+
+        GameRoom room = gameRoomRepository.findByRoomCode(roomCode.toUpperCase())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Khong tim thay phong choi voi ma: " + roomCode));
+
+        List<ParticipantScore> scores = participantScoreRepository.findByGameRoom(room);
+
+        List<ParticipantScoreResponse> rankings = scores.stream()
+                .sorted(Comparator.comparingInt(ParticipantScore::getScore).reversed()
+                        .thenComparingInt(ParticipantScore::getStreak).reversed())
+                .map(ps -> ParticipantScoreResponse.builder()
+                        .id(ps.getId())
+                        .playerName(ps.getStudentName())
+                        .score(ps.getScore())
+                        .streak(ps.getStreak())
+                        .build())
+                .toList();
+
+        int rank = 1;
+        for (ParticipantScoreResponse r : rankings) {
+            r.setRank(rank++);
+        }
+
+        return LeaderboardResponse.builder()
+                .roomCode(roomCode)
+                .rankings(rankings)
+                .build();
+    }
+
+    /**
+     * Lay noi dung game (cau hoi + cau hinh) cho student dang choi.
+     * Cho phep guest access - khong can dang nhap.
+     */
+    @Transactional(readOnly = true)
+    public RoomQuestionsResponse getRoomQuestions(String roomCode) {
+        log.info("Lay noi dung game cho phong: {}", roomCode);
+
+        GameRoom room = gameRoomRepository.findByRoomCode(roomCode.toUpperCase())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Khong tim thay phong choi voi ma: " + roomCode));
+
+        return RoomQuestionsResponse.builder()
+                .roomCode(room.getRoomCode())
+                .artifactTitle(room.getGameArtifact().getTitle())
+                .artifactType(room.getGameArtifact().getArtifactType())
+                .contentJson(room.getGameArtifact().getContentJson())
+                .build();
+    }
+
+    /**
+     * Cap nhat diem cho mot nguoi tham gia.
+     */
+    @Transactional
+    public ParticipantScoreResponse updateScore(UUID participantId, int scoreIncrease, int newStreak) {
+        ParticipantScore participant = participantScoreRepository.findById(participantId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Khong tim thay nguoi tham gia voi ID: " + participantId));
+
+        participant.setScore(participant.getScore() + scoreIncrease);
+        participant.setStreak(newStreak);
+
+        ParticipantScore saved = participantScoreRepository.save(participant);
+        log.debug("Cap nhat diem nguoi choi {} - diem={}, streak={}",
+                saved.getStudentName(), saved.getScore(), saved.getStreak());
+
+        return ParticipantScoreResponse.builder()
+                .id(saved.getId())
+                .playerName(saved.getStudentName())
+                .score(saved.getScore())
+                .streak(saved.getStreak())
+                .build();
+    }
+
+    /**
+     * Tao ma phong ngau nhien 6 ky tu (khong su dung I, O, 0, 1 de tranh nham lan).
+     */
+    private String generateUniqueRoomCode() {
+        String roomCode;
+        int attempts = 0;
+        do {
+            StringBuilder code = new StringBuilder(ROOM_CODE_LENGTH);
+            ThreadLocalRandom current = ThreadLocalRandom.current();
+            for (int i = 0; i < ROOM_CODE_LENGTH; i++) {
+                code.append(ROOM_CODE_CHARACTERS.charAt(current.nextInt(ROOM_CODE_CHARACTERS.length())));
+            }
+            roomCode = code.toString();
+            attempts++;
+            if (attempts > 10) {
+                throw new RoomException("Khong the tao ma phong ngau nhien. Vui long thu lai.");
+            }
+        } while (gameRoomRepository.findByRoomCode(roomCode).isPresent());
+
+        return roomCode;
+    }
+
+    private GameRoomResponse mapToResponse(GameRoom room) {
+        int participantCount = participantScoreRepository.findByGameRoom(room).size();
+
+        return GameRoomResponse.builder()
+                .id(room.getId().getMostSignificantBits())
+                .roomCode(room.getRoomCode())
+                .status(room.getStatus().name())
+                .artifactTitle(room.getGameArtifact().getTitle())
+                .artifactType(room.getGameArtifact().getArtifactType())
+                .participantCount(participantCount)
+                .build();
+    }
+}

@@ -51,6 +51,28 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Bat loi khi khong tim thay tai nguyen (ResourceNotFoundException).
+     * Tra ve ma 404 (NOT FOUND).
+     */
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ApiResponse<Object>> handleResourceNotFoundException(ResourceNotFoundException ex) {
+        ApiResponse<Object> response = ApiResponse.error(
+                HttpStatus.NOT_FOUND.value(), ex.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    }
+
+    /**
+     * Bat loi nghiep vu phong choi (RoomException).
+     * Tra ve ma 400 (BAD REQUEST).
+     */
+    @ExceptionHandler(RoomException.class)
+    public ResponseEntity<ApiResponse<Object>> handleRoomException(RoomException ex) {
+        ApiResponse<Object> response = ApiResponse.error(
+                HttpStatus.BAD_REQUEST.value(), ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
+    /**
      * Bat tat ca loi he thong khong luong truoc duoc (Fallback).
      * Tra ve ma 500 (INTERNAL SERVER ERROR).
      */

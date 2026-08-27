@@ -67,3 +67,30 @@ class AIErrorResponse(BaseModel):
     success: bool = Field(default=False)
     message: str = Field(..., description="Noi dung thong bao")
     data: Optional[dict] = Field(default=None, description="Du lieu chi tiet (neu co)")
+
+
+class MatchingPair(BaseModel):
+    """Mot cap ghep trong tro choi Matching (Thuật ngữ - Định nghĩa)."""
+    id: int = Field(..., ge=1, description="ID cua cap ghep")
+    term: str = Field(..., min_length=1, description="Thuật ngữ cần ghép")
+    definition: str = Field(..., min_length=1, description="Định nghĩa tương ứng")
+
+
+class AIMatchingGameResponse(BaseModel):
+    """Response cho Matching Game - theo cau truc yeu cau cua bieu dien de tai."""
+    title: str = Field(..., min_length=1, description="Tieu de tro choi")
+    artifactType: str = Field(default="MATCHING_PAIR", description="Loai artifact")
+    time_limit_seconds: int = Field(default=60, ge=30, le=300, description="Thoi gian tro choi (30-300 giay)")
+    pairs: List[MatchingPair] = Field(..., min_length=4, description="Danh sach cap ghep (toi thieu 4)")
+
+    @field_validator("pairs", mode="after")
+    @classmethod
+    def validate_pairs_unique(cls, v: List[MatchingPair]) -> List[MatchingPair]:
+        """Dam bao cac term va definition la duy nhat."""
+        terms = [p.term.lower().strip() for p in v]
+        definitions = [p.definition.lower().strip() for p in v]
+        if len(terms) != len(set(terms)):
+            raise ValueError("Cac thuat ngu khong duoc trung nhau")
+        if len(definitions) != len(set(definitions)):
+            raise ValueError("Cac dinh nghia khong duoc trung nhau")
+        return v

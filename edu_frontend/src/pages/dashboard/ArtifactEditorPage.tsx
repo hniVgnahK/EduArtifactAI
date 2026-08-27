@@ -1,0 +1,404 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { apiService } from '../../services/api';
+import type { GameArtifact, SpeedQuizQuestion, MatchingPair } from '../../types';
+import QuestionEditor from '../../components/editor/QuestionEditor';
+import PairEditor from '../../components/editor/PairEditor';
+import LivePreview from '../../components/editor/LivePreview';
+
+/**
+ * ArtifactEditorPage - Human-in-the-Loop Editor.
+ * Cho phep giang vien xem, chinh sua, xoa artifact va tao phong choi.
+ */
+export default function ArtifactEditorPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [artifact, setArtifact] = useState<GameArtifact | null>(null);
+  const [title, setTitle] = useState('');
+  const [questions, setQuestions] = useState<SpeedQuizQuestion[]>([]);
+  const [pairs, setPairs] = useState<MatchingPair[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+  useEffect(() => {
+    loadArtifact();
+  }, [id]);
+
+  const loadArtifact = async () => {
+    if (!id) return;
+    try {
+      setIsLoading(true);
+      const response = await apiService.getArtifactById(id);
+      const data = response.data;
+      const parsed = JSON.parse(data.contentJson);
+
+      // AI Service tra ve contentJson khong nhat quat:
+      // - Speed Quiz: [array] - KHONG co key "questions"
+      // - Matching Pair: {pairs: [...]} - co key "pairs"
+      // Can detect va xu ly dung format
+      let questionsData: SpeedQuizQuestion[] = [];
+      let pairsData: MatchingPair[] = [];
+
+      if (data.artifactType === 'SPEED_QUIZ') {
+        // contentJson la array [], can wrap thanh object
+        questionsData = Array.isArray(parsed) ? parsed : (parsed.questions || []);
+        setQuestions(questionsData);
+        setPairs([]);
+      } else if (data.artifactType === 'MATCHING_PAIR') {
+        // contentJson la object {pairs: [...]}
+        pairsData = parsed.pairs || [];
+        setPairs(pairsData);
+        setQuestions([]);
+      }
+
+      setArtifact(data);
+      setTitle(data.title);
+    } catch (err) {
+      console.error('[DEBUG] loadArtifact error:', err);
+      setError(err instanceof Error ? err.message : 'Failed to load artifact');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const buildContentJson = (): string => {
+    if (artifact?.artifactType === 'SPEED_QUIZ') {
+      return JSON.stringify({ questions });
+    }
+    if (artifact?.artifactType === 'MATCHING_PAIR') {
+      return JSON.stringify({ pairs });
+    }
+    return JSON.stringify({ questions });
+  };
+
+  const handleSave = async () => {
+    if (!id) return;
+    setIsSaving(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      await apiService.updateArtifact(id, title, buildContentJson());
+      setSuccess('Luu thay doi thanh cong!');
+      setHasUnsavedChanges(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Loi khi luu artifact');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!id || !confirm('Ban co chac chan muon xoa artifact nay?')) return;
+    setError('');
+
+    try {
+      await apiService.deleteArtifact(id);
+      navigate('/artifacts');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Loi khi xoa artifact');
+    }
+  };
+
+  const handleCreateRoom = async () => {
+    if (!id) return;
+    if (hasUnsavedChanges) {
+      alert('Vui long luu thay doi truoc khi tao phong.');
+      return;
+    }
+    setError('');
+    try {
+      const response = await apiService.createRoom({ artifactId: id });
+      navigate(`/game/${response.data.roomCode}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Loi khi tao phong');
+    }
+  };
+
+  // Question handlers
+  const handleQuestionChange = (index: number, updated: SpeedQuizQuestion) => {
+    setQuestions((prev) => {
+      const next = [...prev];
+      next[index] = updated;
+      return next;
+    });
+    setHasUnsavedChanges(true);
+  };
+
+  const handleQuestionDelete = (index: number) => {
+    if (!confirm('Xoa cau hoi nay?')) return;
+    setQuestions((prev) => prev.filter((_, i) => i !== index));
+    setHasUnsavedChanges(true);
+  };
+
+  const handleAddQuestion = () => {
+    setQuestions((prev) => [
+      ...prev,
+      { question: '', options: ['', '', '', ''], answer_index: 0 },
+    ]);
+    setHasUnsavedChanges(true);
+  };
+
+  // Pair handlers
+  const handlePairChange = (index: number, updated: MatchingPair) => {
+    setPairs((prev) => {
+      const next = [...prev];
+      next[index] = updated;
+      return next;
+    });
+    setHasUnsavedChanges(true);
+  };
+
+  const handlePairDelete = (index: number) => {
+    if (!confirm('Xoa cap ghep nay?')) return;
+    setPairs((prev) => prev.filter((_, i) => i !== index));
+    setHasUnsavedChanges(true);
+  };
+
+  const handleAddPair = () => {
+    setPairs((prev) => [
+      ...prev,
+      { id: prev.length + 1, term: '', definition: '' },
+    ]);
+    setHasUnsavedChanges(true);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+      </div>
+    );
+  }
+
+  if (!artifact) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white rounded-xl shadow-lg p-8 max-w-md w-full text-center">
+          <h2 className="text-xl font-semibold text-red-600 mb-4">Khong tim thay Artifact</h2>
+          <button onClick={() => navigate('/artifacts')} className="py-2 px-6 bg-primary-600 text-white rounded-lg">
+            Quay lai danh sach
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white shadow-sm sticky top-0 z-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div className="flex justify-between items-center">
+            <div className="flex items-center gap-4">
+              <Link to="/artifacts" className="text-gray-600 hover:text-gray-900">
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+              </Link>
+              <div>
+                <h1 className="text-xl font-semibold text-gray-900">Human-in-the-Loop Editor</h1>
+                <p className="text-xs text-gray-500">
+                  Artifact: {artifact.title} &bull; Type: {artifact.artifactType}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              {hasUnsavedChanges && (
+                <span className="text-xs text-orange-500 font-medium flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse"></span>
+                  Chua luu
+                </span>
+              )}
+              <button
+                onClick={handleSave}
+                disabled={isSaving || !hasUnsavedChanges}
+                className="py-2 px-4 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                {isSaving ? 'Dang luu...' : 'Luu thay doi'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Alerts */}
+        {error && (
+          <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center gap-2">
+            <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            {error}
+          </div>
+        )}
+
+        {success && (
+          <div className="mb-6 bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg flex items-center gap-2">
+            <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            {success}
+          </div>
+        )}
+
+        <div className="grid lg:grid-cols-2 gap-8">
+          {/* LEFT - Editor Panel */}
+          <div className="space-y-6">
+            {/* Title */}
+            <div className="bg-white rounded-xl shadow-sm p-6">
+              <h2 className="text-lg font-medium text-gray-900 mb-4">Thong tin Artifact</h2>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Tieu de</label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => { setTitle(e.target.value); setHasUnsavedChanges(true); }}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+            </div>
+
+            {/* Questions Editor (Speed Quiz) */}
+            {artifact.artifactType === 'SPEED_QUIZ' && (
+              <div className="bg-white rounded-xl shadow-sm p-6">
+                <div className="flex justify-between items-center mb-4">
+                  <h2 className="text-lg font-medium text-gray-900">Cac cau hoi</h2>
+                  <button
+                    type="button"
+                    onClick={handleAddQuestion}
+                    className="inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-700 font-medium transition"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                    Them cau hoi
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {questions.length === 0 && (
+                    <div className="text-center py-6 text-gray-500">
+                      <p>Chua co cau hoi nao.</p>
+                      <button
+                        type="button"
+                        onClick={handleAddQuestion}
+                        className="mt-2 text-primary-600 hover:underline text-sm"
+                      >
+                        Them cau hoi dau tien
+                      </button>
+                    </div>
+                  )}
+                  {questions.map((q, index) => (
+                    <QuestionEditor
+                      key={index}
+                      artifactId={id!}
+                      artifactType={artifact.artifactType}
+                      question={q}
+                      questionNumber={index + 1}
+                      onChange={(updated) => handleQuestionChange(index, updated)}
+                      onDelete={() => handleQuestionDelete(index)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Pairs Editor (Matching Pair) */}
+            {artifact.artifactType === 'MATCHING_PAIR' && (
+              <div className="bg-white rounded-xl shadow-sm p-6">
+                <div className="flex justify-between items-center mb-4">
+                  <h2 className="text-lg font-medium text-gray-900">Cac cap ghep</h2>
+                  <button
+                    type="button"
+                    onClick={handleAddPair}
+                    className="inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-700 font-medium transition"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                    Them cap ghep
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {pairs.length === 0 && (
+                    <div className="text-center py-6 text-gray-500">
+                      <p>Chua co cap ghep nao.</p>
+                      <button
+                        type="button"
+                        onClick={handleAddPair}
+                        className="mt-2 text-primary-600 hover:underline text-sm"
+                      >
+                        Them cap ghep dau tien
+                      </button>
+                    </div>
+                  )}
+            {pairs.map((pair, index) => (
+              <PairEditor
+                key={pair.id ?? index}
+                artifactId={id!}
+                artifactType={artifact.artifactType}
+                pair={pair}
+                pairNumber={index + 1}
+                onChange={(updated) => handlePairChange(index, updated)}
+                onDelete={() => handlePairDelete(index)}
+              />
+            ))}
+                </div>
+              </div>
+            )}
+
+            {/* Actions */}
+            <div className="bg-white rounded-xl shadow-sm p-6 flex gap-3">
+              <button
+                onClick={handleSave}
+                disabled={isSaving || !hasUnsavedChanges}
+                className="flex-1 py-2.5 px-4 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                {isSaving ? 'Dang luu...' : 'Luu tat ca'}
+              </button>
+              <button
+                onClick={handleCreateRoom}
+                disabled={hasUnsavedChanges}
+                className="flex-1 py-2.5 px-4 bg-secondary-600 text-white font-medium rounded-lg hover:bg-secondary-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                title={hasUnsavedChanges ? 'Luu thay doi truoc khi tao phong' : ''}
+              >
+                Tao phong choi
+              </button>
+              <button
+                onClick={handleDelete}
+                className="py-2.5 px-4 bg-red-50 text-red-600 font-medium rounded-lg hover:bg-red-100 transition"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M1 7h22M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          {/* RIGHT - Live Preview */}
+          <div className="bg-white rounded-xl shadow-sm p-6 h-fit sticky top-24">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-lg font-medium text-gray-900">Live Preview</h2>
+              <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                Cap nhat real-time
+              </span>
+            </div>
+            <LivePreview
+              artifactType={artifact.artifactType}
+              title={title}
+              questions={questions}
+              pairs={pairs}
+            />
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

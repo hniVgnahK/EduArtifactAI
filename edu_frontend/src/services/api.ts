@@ -1,0 +1,183 @@
+import axios, { type AxiosInstance, type AxiosError } from 'axios';
+import type {
+  ApiResponse,
+  AuthResponse,
+  GameArtifact,
+  GameArtifactList,
+  GameRoom,
+  JoinRoomRequest,
+  JoinRoomResponse,
+  Leaderboard,
+  CreateRoomRequest,
+  RoomQuestions,
+  ScoreUpdateRequest,
+} from '../types';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+
+class ApiService {
+  private client: AxiosInstance;
+  private token: string | null = null;
+
+  constructor() {
+    this.client = axios.create({
+      baseURL: API_BASE_URL,
+      timeout: 30000,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    // Add request interceptor for auth token
+    this.client.interceptors.request.use((config) => {
+      if (this.token) {
+        config.headers.Authorization = `Bearer ${this.token}`;
+      }
+      return config;
+    });
+
+    // Add response interceptor for error handling
+    this.client.interceptors.response.use(
+      (response) => response,
+      (error: AxiosError<ApiResponse<unknown>>) => {
+        const message = error.response?.data?.message || error.message || 'An error occurred';
+        console.error('API Error:', message);
+        return Promise.reject(new Error(message));
+      }
+    );
+  }
+
+  setToken(token: string | null) {
+    this.token = token;
+  }
+
+  // ============ Auth APIs ============
+  async login(email: string, password: string): Promise<ApiResponse<AuthResponse>> {
+    const response = await this.client.post<ApiResponse<AuthResponse>>('/auth/login', {
+      email,
+      password,
+    });
+    return response.data;
+  }
+
+  async register(
+    username: string,
+    email: string,
+    password: string
+  ): Promise<ApiResponse<AuthResponse>> {
+    const response = await this.client.post<ApiResponse<AuthResponse>>('/auth/register', {
+      username,
+      email,
+      password,
+    });
+    return response.data;
+  }
+
+  // ============ Artifact APIs ============
+  async getMyArtifacts(): Promise<ApiResponse<GameArtifactList[]>> {
+    const response = await this.client.get<ApiResponse<GameArtifactList[]>>('/artifacts');
+    return response.data;
+  }
+
+  async getArtifactById(id: string): Promise<ApiResponse<GameArtifact>> {
+    const response = await this.client.get<ApiResponse<GameArtifact>>(`/artifacts/${id}`);
+    return response.data;
+  }
+
+  async generateArtifact(formData: FormData): Promise<ApiResponse<GameArtifact>> {
+    const response = await this.client.post<ApiResponse<GameArtifact>>(
+      '/artifacts/generate',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    return response.data;
+  }
+
+  async updateArtifact(
+    id: string,
+    title: string,
+    contentJson: string
+  ): Promise<ApiResponse<GameArtifact>> {
+    const response = await this.client.put<ApiResponse<GameArtifact>>(`/artifacts/${id}`, {
+      title,
+      contentJson,
+    });
+    return response.data;
+  }
+
+  async deleteArtifact(id: string): Promise<ApiResponse<void>> {
+    const response = await this.client.delete<ApiResponse<void>>(`/artifacts/${id}`);
+    return response.data;
+  }
+
+  // Sinh lai 1 cau hoi cu the (Human-in-the-Loop Editor)
+  async regenerateQuestion(
+    id: string,
+    questionIndex: number,
+    request: { questionContext?: string; difficulty?: string; language?: string }
+  ): Promise<ApiResponse<GameArtifact>> {
+    const response = await this.client.post<ApiResponse<GameArtifact>>(
+      `/artifacts/${id}/regenerate/${questionIndex}`,
+      request
+    );
+    return response.data;
+  }
+
+  // ============ Game Room APIs ============
+  async createRoom(request: CreateRoomRequest): Promise<ApiResponse<GameRoom>> {
+    const response = await this.client.post<ApiResponse<GameRoom>>('/rooms', request);
+    return response.data;
+  }
+
+  async getRoomByCode(code: string): Promise<ApiResponse<GameRoom>> {
+    const response = await this.client.get<ApiResponse<GameRoom>>(`/rooms/${code}`);
+    return response.data;
+  }
+
+  async joinRoom(code: string, request: JoinRoomRequest): Promise<ApiResponse<JoinRoomResponse>> {
+    const response = await this.client.post<ApiResponse<JoinRoomResponse>>(
+      `/rooms/${code}/join`,
+      request
+    );
+    return response.data;
+  }
+
+  async startGame(code: string): Promise<ApiResponse<GameRoom>> {
+    const response = await this.client.post<ApiResponse<GameRoom>>(`/rooms/${code}/start`);
+    return response.data;
+  }
+
+  async endGame(code: string): Promise<ApiResponse<GameRoom>> {
+    const response = await this.client.post<ApiResponse<GameRoom>>(`/rooms/${code}/end`);
+    return response.data;
+  }
+
+  async getLeaderboard(code: string): Promise<ApiResponse<Leaderboard>> {
+    const response = await this.client.get<ApiResponse<Leaderboard>>(`/rooms/${code}/leaderboard`);
+    return response.data;
+  }
+
+  // Lay noi dung game (cau hoi + cau hinh) - Guest access
+  async getRoomQuestions(code: string): Promise<ApiResponse<RoomQuestions>> {
+    const response = await this.client.get<ApiResponse<RoomQuestions>>(`/rooms/${code}/questions`);
+    return response.data;
+  }
+
+  // Cap nhat diem cho participant - Guest access
+  async updateScore(
+    participantId: string,
+    request: ScoreUpdateRequest
+  ): Promise<ApiResponse<unknown>> {
+    const response = await this.client.post<ApiResponse<unknown>>(
+      `/rooms/participants/${participantId}/score`,
+      request
+    );
+    return response.data;
+  }
+}
+
+export const apiService = new ApiService();

@@ -4,6 +4,8 @@ from app.schemas.ai_schemas import (
     AIQuestion,
     AIMinigameResponse,
     AIErrorResponse,
+    MatchingPair,
+    AIMatchingGameResponse,
 )
 
 __all__ = [
@@ -11,4 +13,6 @@ __all__ = [
     "AIQuestion",
     "AIMinigameResponse",
     "AIErrorResponse",
+    "MatchingPair",
+    "AIMatchingGameResponse",
 ]

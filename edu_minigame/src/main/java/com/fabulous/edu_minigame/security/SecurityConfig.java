@@ -15,6 +15,11 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.Arrays;
 
 @Configuration
 @EnableWebSecurity
@@ -43,15 +48,35 @@ public class SecurityConfig {
         return config.getAuthenticationManager();
     }
 
+    // Cau hinh CORS cho phep Frontend React (Vite, port 5173) goi Cross-Origin API
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(Arrays.asList("http://localhost:5173"));
+        config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(Arrays.asList("*"));
+        config.setAllowCredentials(false);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
+    }
+
     // Thiết lập luật bảo mật (Khóa và Mở các luồng API)
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+                .cors(cors -> cors.configurationSource(corsConfigurationSource())) // Kich hoat CORS voi config tu bean tren
                 .csrf(AbstractHttpConfigurer::disable) // Tắt CSRF vì chúng ta dùng Token
                 .authorizeHttpRequests(auth -> auth
                         // Mở cửa cho Swagger và API Đăng nhập/Đăng ký
+                        // Guest access: Hoc sinh co the tham gia phong ma khong can dang nhap
                         .requestMatchers(
                                 "/api/auth/**",
+                                "/api/rooms/{code}/join",
+                                "/api/rooms/{code}",
+                                "/api/rooms/{code}/leaderboard",
+                                "/api/rooms/{code}/questions",
+                                "/api/rooms/participants/*/score",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",

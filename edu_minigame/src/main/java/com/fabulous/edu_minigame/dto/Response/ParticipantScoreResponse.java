@@ -1,0 +1,20 @@
+package com.fabulous.edu_minigame.dto.Response;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.util.UUID;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class ParticipantScoreResponse {
+    private UUID id;
+    private String playerName;
+    private Integer score;
+    private Integer streak;
+    private Integer rank;
+}
