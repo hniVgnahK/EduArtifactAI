@@ -32,8 +32,8 @@ Hoan thien game mechanics cho Matching Game, them WebSocket real-time, va fix co
 | Task | Mo ta | Trang thai |
 |------|-------|------------|
 | 3.1 | Fix contentJson Format Inconsistency | HOAN THANH |
-| 3.2 | Matching Game Frontend Components | CHUA BAT DAU |
-| 3.3 | WebSocket Real-time Infrastructure | CHUA BAT DAU |
+| 3.2 | Matching Game Frontend Components | HOAN THANH |
+| 3.3 | WebSocket Real-time Infrastructure | HOAN THANH |
 | 3.4 | Service Interfaces (Architectural Fix) | CHUA BAT DAU |
 | 3.5 | API Enhancement - CreateRoom Config | CHUA BAT DAU |
 | 3.6 | Host Controls trong GameLobby | CHUA BAT DAU |
@@ -144,6 +144,88 @@ setQuestions(questions);
 
 **Files da sua**:
 - `edu_frontend/src/components/game/SpeedQuizGame.tsx` - sua loadQuestions()
+
+---
+
+### Phase 3.2: Matching Game Frontend Components
+
+**Trang thai**: HOAN THANH
+**Ngay hoan thanh**: 2026-08-27
+
+**Mo ta**: Tao component MatchingGame.tsx de hoc sinh co the choi tro choi ghep thuat ngu voi dinh nghia.
+
+**Tinh nang**:
+- Load pairs tu backend API
+- Hien thi Terms va Definitions o 2 cot (shuffled)
+- Click term -> click definition de ghep
+- Dem nguoc thoi gian (countdown timer)
+- Tinh diem: +10 cho moi cap dung
+- Hien thi leaderboard khi ket thuc
+- Progress bar cho phep da ghep
+
+**Files tao moi**:
+- `edu_frontend/src/components/game/MatchingGame.tsx` - Component chinh
+
+**Files sua**:
+- `edu_frontend/src/pages/game/GamePlayPage.tsx` - Import va render MatchingGame
+
+**Luong nguoi dung**:
+
+```
+1. User vao GamePlayPage
+2. Kiem tra artifactType = MATCHING_PAIR
+3. Render MatchingGame component
+4. Load pairs tu API /api/rooms/{code}/questions
+5. Hien thi Terms | Definitions (shuffled)
+6. User click term (highlight)
+7. User click definition
+8. Check match:
+   - Dung: +10 diem, hien thi da ghep
+   - Sai: highlight error, reset selection
+9. Khi het gio hoac gap het -> hien thi leaderboard
+```
+
+---
+
+### Phase 3.3: WebSocket Real-time Infrastructure
+
+**Trang thai**: HOAN THANH
+**Ngay hoan thanh**: 2026-08-27
+
+**Mo ta**: Trien khai WebSocket infrastructure cho real-time game events.
+
+**Tinh nang**:
+- Spring WebSocket endpoint tai `/ws/game`
+- Broadcast events theo room
+- Real-time notifications cho join/start/end/score
+
+**Files tao moi**:
+- `edu_minigame/src/main/java/.../config/WebSocketConfig.java` - Configuration
+- `edu_minigame/src/main/java/.../websocket/GameWebSocketHandler.java` - Handler xu ly messages
+- `edu_minigame/src/main/java/.../websocket/WebSocketEvent.java` - Event DTO
+
+**Files sua**:
+- `edu_minigame/pom.xml` - Them spring-boot-starter-websocket
+- `edu_minigame/src/main/java/.../service/GameRoomService.java` - Broadcast notifications
+
+**WebSocket Events**:
+
+| Event | Trigger | Data |
+|-------|---------|------|
+| `participant_joined` | Student join room | `{participantId, playerName, participantCount}` |
+| `participant_left` | Student disconnect | `{sessionId}` |
+| `game_started` | Teacher start game | `{roomCode, artifactTitle, artifactType}` |
+| `game_ended` | Teacher end game | `{roomCode, leaderboard}` |
+| `score_update` | Score change | `{participantId, playerName, score, streak}` |
+
+**Client Message Format**:
+```json
+{
+  "action": "subscribe|unsubscribe|broadcast",
+  "roomCode": "ABC123",
+  "event": { ... }
+}
+```
 
 ---
 

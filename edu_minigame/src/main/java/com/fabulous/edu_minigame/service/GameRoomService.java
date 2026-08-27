@@ -15,6 +15,8 @@ import com.fabulous.edu_minigame.exception.RoomException;
 import com.fabulous.edu_minigame.repository.GameArtifactRepository;
 import com.fabulous.edu_minigame.repository.GameRoomRepository;
 import com.fabulous.edu_minigame.repository.ParticipantScoreRepository;
+import com.fabulous.edu_minigame.websocket.GameWebSocketHandler;
+import com.fabulous.edu_minigame.websocket.WebSocketEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -32,6 +35,7 @@ public class GameRoomService {
     private final GameRoomRepository gameRoomRepository;
     private final GameArtifactRepository gameArtifactRepository;
     private final ParticipantScoreRepository participantScoreRepository;
+    private final GameWebSocketHandler webSocketHandler;
 
     private static final String ROOM_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int ROOM_CODE_LENGTH = 6;
@@ -99,6 +103,17 @@ public class GameRoomService {
         log.info("Hoc sinh {} da tham gia phong {} thanh cong, participantId={}",
                 request.getPlayerName(), roomCode, savedParticipant.getId());
 
+        // WebSocket notification - participant joined
+        webSocketHandler.broadcastToRoom(roomCode, WebSocketEvent.builder()
+                .eventType(WebSocketEvent.PARTICIPANT_JOINED)
+                .roomCode(roomCode)
+                .data(Map.of(
+                        "participantId", savedParticipant.getId().toString(),
+                        "playerName", savedParticipant.getStudentName(),
+                        "participantCount", webSocketHandler.getParticipantCount(roomCode)
+                ))
+                .build());
+
         return JoinRoomResponse.builder()
                 .participantId(savedParticipant.getId())
                 .playerName(savedParticipant.getStudentName())
@@ -131,6 +146,17 @@ public class GameRoomService {
         GameRoom savedRoom = gameRoomRepository.save(room);
         log.info("Tro choi da bat dau - roomCode={}", roomCode);
 
+        // WebSocket notification - game started
+        webSocketHandler.broadcastToRoom(roomCode, WebSocketEvent.builder()
+                .eventType(WebSocketEvent.GAME_STARTED)
+                .roomCode(roomCode)
+                .data(Map.of(
+                        "roomCode", roomCode,
+                        "artifactTitle", room.getGameArtifact().getTitle(),
+                        "artifactType", room.getGameArtifact().getArtifactType()
+                ))
+                .build());
+
         return mapToResponse(savedRoom);
     }
 
@@ -152,6 +178,17 @@ public class GameRoomService {
         room.setStatus(RoomStatus.FINISHED);
         GameRoom savedRoom = gameRoomRepository.save(room);
         log.info("Tro choi da ket thuc - roomCode={}", roomCode);
+
+        // WebSocket notification - game ended + final leaderboard
+        LeaderboardResponse leaderboard = getLeaderboard(roomCode);
+        webSocketHandler.broadcastToRoom(roomCode, WebSocketEvent.builder()
+                .eventType(WebSocketEvent.GAME_ENDED)
+                .roomCode(roomCode)
+                .data(Map.of(
+                        "roomCode", roomCode,
+                        "leaderboard", leaderboard.getRankings()
+                ))
+                .build());
 
         return mapToResponse(savedRoom);
     }
@@ -226,6 +263,18 @@ public class GameRoomService {
         ParticipantScore saved = participantScoreRepository.save(participant);
         log.debug("Cap nhat diem nguoi choi {} - diem={}, streak={}",
                 saved.getStudentName(), saved.getScore(), saved.getStreak());
+
+        // WebSocket notification - score update
+        webSocketHandler.broadcastToRoom(saved.getGameRoom().getRoomCode(), WebSocketEvent.builder()
+                .eventType(WebSocketEvent.SCORE_UPDATE)
+                .roomCode(saved.getGameRoom().getRoomCode())
+                .data(Map.of(
+                        "participantId", saved.getId().toString(),
+                        "playerName", saved.getStudentName(),
+                        "score", saved.getScore(),
+                        "streak", saved.getStreak()
+                ))
+                .build());
 
         return ParticipantScoreResponse.builder()
                 .id(saved.getId())

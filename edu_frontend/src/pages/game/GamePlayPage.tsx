@@ -2,6 +2,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { apiService } from '../../services/api';
 import SpeedQuizGame from '../../components/game/SpeedQuizGame';
+import MatchingGame from '../../components/game/MatchingGame';
 import type { GameRoom } from '../../types';
 
 interface StoredParticipant {
@@ -109,14 +110,25 @@ export default function GamePlayPage() {
     );
   }
 
-  // Matching Game hoac loai khac - chua trien khai
+  if (room.artifactType === 'MATCHING_PAIR') {
+    return (
+      <MatchingGame
+        roomCode={code!}
+        participantId={participant.participantId}
+        playerName={participant.playerName}
+        onExit={handleExit}
+      />
+    );
+  }
+
+  // Unsupported artifact type
   return (
     <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
       <div className="text-center text-white max-w-md">
-        <h1 className="text-4xl font-bold mb-4">Coming Soon</h1>
+        <h1 className="text-4xl font-bold mb-4">Unsupported Game</h1>
         <p className="text-xl mb-2">Artifact type: <span className="font-mono">{room.artifactType}</span></p>
         <p className="text-gray-400 mb-8">
-          Loai game nay se duoc ho tro trong phase tiep theo.
+          Loai game nay khong duoc ho tro.
         </p>
         <button
           onClick={handleExit}
