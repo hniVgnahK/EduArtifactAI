@@ -1,5 +1,6 @@
 package com.fabulous.edu_minigame.service;
 
+import com.fabulous.edu_minigame.dto.Request.CreateRoomRequest;
 import com.fabulous.edu_minigame.dto.Request.JoinRoomRequest;
 import com.fabulous.edu_minigame.dto.Response.GameRoomResponse;
 import com.fabulous.edu_minigame.dto.Response.JoinRoomResponse;
@@ -45,12 +46,12 @@ public class GameRoomServiceImpl implements GameRoomService {
 
     @Override
     @Transactional
-    public GameRoomResponse createRoom(UUID artifactId) {
-        log.info("Tao phong choi moi cho artifact ID: {}", artifactId);
+    public GameRoomResponse createRoom(CreateRoomRequest request) {
+        log.info("Tao phong choi moi cho artifact ID: {}", request.getArtifactId());
 
-        GameArtifact artifact = gameArtifactRepository.findById(artifactId)
+        GameArtifact artifact = gameArtifactRepository.findById(request.getArtifactId())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Khong tim thay artifact voi ID: " + artifactId));
+                        "Khong tim thay artifact voi ID: " + request.getArtifactId()));
 
         String roomCode = generateUniqueRoomCode();
 
@@ -59,8 +60,17 @@ public class GameRoomServiceImpl implements GameRoomService {
         room.setStatus(RoomStatus.WAITING);
         room.setGameArtifact(artifact);
 
+        // Set optional config
+        if (request.getMaxPlayers() != null) {
+            room.setMaxPlayers(request.getMaxPlayers());
+        }
+        if (request.getTimeLimitSeconds() != null) {
+            room.setTimeLimitSeconds(request.getTimeLimitSeconds());
+        }
+
         GameRoom savedRoom = gameRoomRepository.save(room);
-        log.info("Da tao phong choi thanh cong - roomCode={}, roomId={}", roomCode, savedRoom.getId());
+        log.info("Da tao phong choi thanh cong - roomCode={}, roomId={}, maxPlayers={}, timeLimit={}",
+                roomCode, savedRoom.getId(), savedRoom.getMaxPlayers(), savedRoom.getTimeLimitSeconds());
 
         return mapToResponse(savedRoom);
     }
@@ -299,6 +309,8 @@ public class GameRoomServiceImpl implements GameRoomService {
                 .artifactTitle(room.getGameArtifact().getTitle())
                 .artifactType(room.getGameArtifact().getArtifactType())
                 .participantCount(participantCount)
+                .maxPlayers(room.getMaxPlayers())
+                .timeLimitSeconds(room.getTimeLimitSeconds())
                 .build();
     }
 }

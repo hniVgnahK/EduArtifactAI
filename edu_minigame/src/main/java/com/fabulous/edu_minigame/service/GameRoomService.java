@@ -1,5 +1,6 @@
 package com.fabulous.edu_minigame.service;
 
+import com.fabulous.edu_minigame.dto.Request.CreateRoomRequest;
 import com.fabulous.edu_minigame.dto.Request.JoinRoomRequest;
 import com.fabulous.edu_minigame.dto.Response.GameRoomResponse;
 import com.fabulous.edu_minigame.dto.Response.JoinRoomResponse;
@@ -16,9 +17,9 @@ import java.util.UUID;
 public interface GameRoomService {
 
     /**
-     * Create a new game room with random PIN code.
+     * Create a new game room with random PIN code and optional config.
      */
-    GameRoomResponse createRoom(UUID artifactId);
+    GameRoomResponse createRoom(CreateRoomRequest request);
 
     /**
      * Get room info by PIN code.

@@ -63,10 +63,14 @@ export interface GameRoom {
   artifactTitle: string;
   artifactType: string;
   participantCount: number;
+  maxPlayers?: number;
+  timeLimitSeconds?: number;
 }
 
 export interface CreateRoomRequest {
   artifactId: string;
+  maxPlayers?: number;
+  timeLimitSeconds?: number;
 }
 
 export interface JoinRoomRequest {

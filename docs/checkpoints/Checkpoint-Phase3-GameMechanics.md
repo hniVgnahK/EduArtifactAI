@@ -35,7 +35,7 @@ Hoan thien game mechanics cho Matching Game, them WebSocket real-time, va fix co
 | 3.2 | Matching Game Frontend Components | HOAN THANH |
 | 3.3 | WebSocket Real-time Infrastructure | HOAN THANH |
 | 3.4 | Service Interfaces (Architectural Fix) | HOAN THANH |
-| 3.5 | API Enhancement - CreateRoom Config | CHUA BAT DAU |
+| 3.5 | API Enhancement - CreateRoom Config | HOAN THANH |
 | 3.6 | Host Controls trong GameLobby | CHUA BAT DAU |
 | 3.7 | Docker Compose Setup | CHUA BAT DAU |
 
@@ -261,6 +261,40 @@ service/
 - Controller tiêm qua Interface (loose coupling)
 - De test voi mock implementation
 - Tuân thu nguyên tắc Dependency Inversion
+
+---
+
+### Phase 3.5: API Enhancement - CreateRoom Config
+
+**Trang thai**: HOAN THANH
+**Ngay hoan thanh**: 2026-08-27
+
+**Mo ta**: Them optional config `maxPlayers` va `timeLimitSeconds` cho phong choi.
+
+**Files sua**:
+- `edu_minigame/src/main/java/.../dto/Request/CreateRoomRequest.java` - Them maxPlayers, timeLimitSeconds
+- `edu_minigame/src/main/java/.../dto/Response/GameRoomResponse.java` - Them response fields
+- `edu_minigame/src/main/java/.../entity/GameRoom.java` - Them columns max_players, time_limit_seconds
+- `edu_minigame/src/main/java/.../service/GameRoomService.java` - Interface update
+- `edu_minigame/src/main/java/.../service/GameRoomServiceImpl.java` - Use new fields
+- `edu_minigame/src/main/java/.../controller/GameRoomController.java` - Update createRoom
+- `edu_frontend/src/types/index.ts` - Update types
+- `edu_frontend/src/services/api.ts` - Already supports new fields
+
+**Database Migration**:
+```sql
+ALTER TABLE game_rooms ADD COLUMN max_players INT DEFAULT 30;
+ALTER TABLE game_rooms ADD COLUMN time_limit_seconds INT DEFAULT 300;
+```
+
+**API Request**:
+```json
+{
+  "artifactId": "uuid",
+  "maxPlayers": 20,
+  "timeLimitSeconds": 180
+}
+```
 
 ---
 

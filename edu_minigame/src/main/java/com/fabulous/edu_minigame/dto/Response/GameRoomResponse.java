@@ -5,8 +5,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.UUID;
-
 @Data
 @Builder
 @NoArgsConstructor
@@ -18,4 +16,6 @@ public class GameRoomResponse {
     private String artifactTitle;
     private String artifactType;
     private Integer participantCount;
+    private Integer maxPlayers;
+    private Integer timeLimitSeconds;
 }

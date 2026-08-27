@@ -15,7 +15,7 @@ import java.util.List;
 @EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
 @AllArgsConstructor
-public class GameRoom extends BaseEntity{
+public class GameRoom extends BaseEntity {
     @Column(name = "room_code", nullable = false, unique = true, length = 10)
     private String roomCode; // Mã PIN để học sinh nhập vào
 
@@ -31,4 +31,12 @@ public class GameRoom extends BaseEntity{
     // Một phòng chơi có nhiều điểm số của học sinh
     @OneToMany(mappedBy = "gameRoom", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<ParticipantScore> participantScores;
+
+    // So luong nguoi choi toi da (mac dinh 30)
+    @Column(name = "max_players")
+    private Integer maxPlayers = 30;
+
+    // Thoi gian choi tinh theo giay (mac dinh 300 = 5 phut)
+    @Column(name = "time_limit_seconds")
+    private Integer timeLimitSeconds = 300;
 }

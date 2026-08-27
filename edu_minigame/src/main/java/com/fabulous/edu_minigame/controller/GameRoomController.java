@@ -33,8 +33,9 @@ public class GameRoomController {
     @PostMapping
     public ResponseEntity<ApiResponse<GameRoomResponse>> createRoom(
             @Valid @RequestBody CreateRoomRequest request) {
-        log.info("Yeu cau tao phong choi - artifactId={}", request.getArtifactId());
-        GameRoomResponse response = gameRoomService.createRoom(request.getArtifactId());
+        log.info("Yeu cau tao phong choi - artifactId={}, maxPlayers={}, timeLimit={}",
+                request.getArtifactId(), request.getMaxPlayers(), request.getTimeLimitSeconds());
+        GameRoomResponse response = gameRoomService.createRoom(request);
         return ResponseEntity.ok(ApiResponse.success("Tao phong choi thanh cong", response));
     }
 
