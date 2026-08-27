@@ -34,7 +34,7 @@ Hoan thien game mechanics cho Matching Game, them WebSocket real-time, va fix co
 | 3.1 | Fix contentJson Format Inconsistency | HOAN THANH |
 | 3.2 | Matching Game Frontend Components | HOAN THANH |
 | 3.3 | WebSocket Real-time Infrastructure | HOAN THANH |
-| 3.4 | Service Interfaces (Architectural Fix) | CHUA BAT DAU |
+| 3.4 | Service Interfaces (Architectural Fix) | HOAN THANH |
 | 3.5 | API Enhancement - CreateRoom Config | CHUA BAT DAU |
 | 3.6 | Host Controls trong GameLobby | CHUA BAT DAU |
 | 3.7 | Docker Compose Setup | CHUA BAT DAU |
@@ -226,6 +226,41 @@ setQuestions(questions);
   "event": { ... }
 }
 ```
+
+---
+
+### Phase 3.4: Service Interfaces (Architectural Fix)
+
+**Trang thai**: HOAN THANH
+**Ngay hoan thanh**: 2026-08-27
+
+**Mo ta**: Refactor Services theo Interface pattern - tuan thu SOLID principles.
+
+**Files tao moi**:
+- `edu_minigame/src/main/java/.../service/AuthService.java` - Interface
+- `edu_minigame/src/main/java/.../service/GameArtifactService.java` - Interface
+- `edu_minigame/src/main/java/.../service/GameRoomService.java` - Interface
+
+**Files doi ten (implementation)**:
+- `AuthService.java` -> `AuthServiceImpl.java`
+- `GameArtifactService.java` -> `GameArtifactServiceImpl.java`
+- `GameRoomService.java` -> `GameRoomServiceImpl.java`
+
+**Cau truc moi**:
+```
+service/
+├── AuthService.java           (interface)
+├── AuthServiceImpl.java       (impl @Service)
+├── GameArtifactService.java    (interface)
+├── GameArtifactServiceImpl.java
+├── GameRoomService.java       (interface)
+└── GameRoomServiceImpl.java
+```
+
+**Loi ich**:
+- Controller tiêm qua Interface (loose coupling)
+- De test voi mock implementation
+- Tuân thu nguyên tắc Dependency Inversion
 
 ---
 
