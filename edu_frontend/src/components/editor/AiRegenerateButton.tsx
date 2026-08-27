@@ -48,16 +48,12 @@ export default function AiRegenerateButton({
 
       let extractedItem: SpeedQuizQuestion | MatchingPair | null = null;
 
-      // AI Service tra ve contentJson khong nhat quat:
-      // - Speed Quiz: [array] - KHONG co key "questions"
+      // AI Service tra ve contentJson nhat quat:
+      // - Speed Quiz: {questions: [...]} - co key "questions"
       // - Matching Pair: {pairs: [...]} - co key "pairs"
       if (artifactType === 'SPEED_QUIZ') {
-        // contentJson la array [], lay truc tiep theo index
-        extractedItem = Array.isArray(updatedContent)
-          ? updatedContent[questionIndex] ?? null
-          : (updatedContent.questions?.[questionIndex] ?? null);
+        extractedItem = updatedContent.questions?.[questionIndex] ?? null;
       } else if (artifactType === 'MATCHING_PAIR') {
-        // contentJson la object {pairs: [...]}
         extractedItem = updatedContent.pairs?.[questionIndex] ?? null;
       }
 

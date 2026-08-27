@@ -35,20 +35,17 @@ export default function ArtifactEditorPage() {
       const data = response.data;
       const parsed = JSON.parse(data.contentJson);
 
-      // AI Service tra ve contentJson khong nhat quat:
-      // - Speed Quiz: [array] - KHONG co key "questions"
+      // AI Service tra ve contentJson nhat quat:
+      // - Speed Quiz: {questions: [...]} - co key "questions"
       // - Matching Pair: {pairs: [...]} - co key "pairs"
-      // Can detect va xu ly dung format
       let questionsData: SpeedQuizQuestion[] = [];
       let pairsData: MatchingPair[] = [];
 
       if (data.artifactType === 'SPEED_QUIZ') {
-        // contentJson la array [], can wrap thanh object
-        questionsData = Array.isArray(parsed) ? parsed : (parsed.questions || []);
+        questionsData = parsed.questions || [];
         setQuestions(questionsData);
         setPairs([]);
       } else if (data.artifactType === 'MATCHING_PAIR') {
-        // contentJson la object {pairs: [...]}
         pairsData = parsed.pairs || [];
         setPairs(pairsData);
         setQuestions([]);

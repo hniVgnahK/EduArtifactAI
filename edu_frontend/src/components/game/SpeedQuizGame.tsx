@@ -59,8 +59,16 @@ export default function SpeedQuizGame({
     try {
       const response = await apiService.getRoomQuestions(roomCode);
       const data = response.data;
-      const parsed: SpeedQuizGame = JSON.parse(data.contentJson);
-      setQuestions(parsed.questions);
+      const parsed = JSON.parse(data.contentJson);
+
+      // Handle both formats:
+      // - Old: [{"question":...}, ...] (raw array)
+      // - New: {"questions": [...]} (object wrapper)
+      const questions: SpeedQuizQuestion[] = Array.isArray(parsed)
+        ? parsed
+        : (parsed.questions || []);
+
+      setQuestions(questions);
       setGameInfo({
         title: data.artifactTitle,
         timePerQuestion: parsed.timePerQuestion || 15,

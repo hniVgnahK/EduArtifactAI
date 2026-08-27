@@ -52,7 +52,16 @@ class AIMinigameResponse(BaseModel):
     @property
     def questions(self) -> List[AIQuestion]:
         """Parse contentJson thanh danh sach AIQuestion."""
-        return [AIQuestion(**q) for q in json.loads(self.contentJson)]
+        parsed = json.loads(self.contentJson)
+        # Handle both formats:
+        # - Old: [{"question":...}, ...] (raw array)
+        # - New: {"questions": [...]} (object wrapper)
+        if isinstance(parsed, list):
+            return [AIQuestion(**q) for q in parsed]
+        elif isinstance(parsed, dict) and "questions" in parsed:
+            return [AIQuestion(**q) for q in parsed["questions"]]
+        else:
+            return []
 
     def model_post_init(self, _) -> None:
         # Tu dong parse contentJson de validate cau truc khi khoi tao

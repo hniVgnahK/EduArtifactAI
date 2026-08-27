@@ -1,0 +1,184 @@
+# Checkpoint - Phase 3: Game Mechanics & Real-time
+
+## Metadata
+
+| Thuoc tinh | Gia tri |
+|------------|---------|
+| **Phase** | 3 - Game Mechanics & Real-time |
+| **Ngay bat dau** | 2026-08-27 |
+| **Trang thai** | DANG TRIEN KHAI |
+| **Build** | PENDING |
+
+---
+
+## Vi tri trong ke hoach tong the
+
+```
+Phase 1: Backend Core                      [HOAN THANH]
+Phase 2: Backend APIs & Game Room          [HOAN THANH]
+Phase 3 (Hien tai): Game Mechanics         [DANG TRIEN KHAI]
+Phase 4: CI/CD & Cloud                     [CHUA BAT DAU]
+Phase 5: Polish & Optimization             [CHUA BAT DAU]
+```
+
+---
+
+## Muc tieu Phase 3
+
+Hoan thien game mechanics cho Matching Game, them WebSocket real-time, va fix contentJson format inconsistency.
+
+### Danh sach task
+
+| Task | Mo ta | Trang thai |
+|------|-------|------------|
+| 3.1 | Fix contentJson Format Inconsistency | HOAN THANH |
+| 3.2 | Matching Game Frontend Components | CHUA BAT DAU |
+| 3.3 | WebSocket Real-time Infrastructure | CHUA BAT DAU |
+| 3.4 | Service Interfaces (Architectural Fix) | CHUA BAT DAU |
+| 3.5 | API Enhancement - CreateRoom Config | CHUA BAT DAU |
+| 3.6 | Host Controls trong GameLobby | CHUA BAT DAU |
+| 3.7 | Docker Compose Setup | CHUA BAT DAU |
+
+---
+
+## Chi tiet cac hang muc
+
+### Phase 3.1: Fix contentJson Format Inconsistency
+
+**Trang thai**: HOAN THANH
+
+**Van de**: AI Service tra ve contentJson khong nhat quat:
+- Speed Quiz: `[{"question":...}, ...]` (raw array)
+- Matching Pair: `{"title":..., "pairs": [...]}` (object wrapper)
+
+**Giai phap**: Wrap Speed Quiz trong object `{questions: [...]}`.
+
+**Files da sua**:
+- `edu_minigame_AI/app/services/ai_service.py` - wrap questions
+- `edu_frontend/src/pages/dashboard/ArtifactEditorPage.tsx` - remove fallback
+- `edu_frontend/src/components/editor/AiRegenerateButton.tsx` - remove fallback
+
+---
+
+### Phase 3.1.1: Bug Fix - AIMinigameResponse Pydantic Validation (CRITICAL)
+
+**Ngay phat hien**: 2026-08-27
+**Muc do**: CRITICAL
+**Trang thai**: DA FIX
+
+**Trieu chung**:
+- Tao minigame moi -> Pydantic validation error
+- Error: `Validation error: 1 validation error for AIMinigameResponse...`
+
+**Van de goc (Root Cause)**:
+
+Sau khi wrap Speed Quiz trong `{questions: [...]}`, `AIMinigameResponse.questions` property iterate trực tiếp qua `json.loads(contentJson)`:
+
+```python
+# ai_schemas.py line 55
+@property
+def questions(self) -> List[AIQuestion]:
+    return [AIQuestion(**q) for q in json.loads(self.contentJson)]
+#                          ^ iterate qua object dict, KHONG phai array!
+```
+
+**Giai phap**:
+
+Sua property `questions` de parse dung cau truc `{questions: [...]}`:
+
+```python
+@property
+def questions(self) -> List[AIQuestion]:
+    parsed = json.loads(self.contentJson)
+    if isinstance(parsed, list):
+        return [AIQuestion(**q) for q in parsed]
+    elif isinstance(parsed, dict) and "questions" in parsed:
+        return [AIQuestion(**q) for q in parsed["questions"]]
+    else:
+        return []
+```
+
+**Files da sua**:
+- `edu_minigame_AI/app/schemas/ai_schemas.py` - sua property questions
+
+---
+
+### Phase 3.1.2: Bug Fix - SpeedQuizGame Khong Hien Thi Cau Hoi
+
+**Ngay phat hien**: 2026-08-27
+**Muc do**: CRITICAL
+**Trang thai**: DA FIX
+
+**Trieu chung**:
+- Tao minigame thanh cong, vao trang ArtifactEditorPage -> hien thi binh thuong
+- Nhung khi vao choi game (GamePlayPage -> SpeedQuizGame) -> khong hien thi cau hoi
+
+**Van de goc (Root Cause)**:
+
+Trong `SpeedQuizGame.tsx`, `loadQuestions()` parse contentJson theo format `SpeedQuizGame` interface:
+
+```typescript
+// SpeedQuizGame interface:
+interface SpeedQuizGame {
+  title: string;
+  timePerQuestion: number;
+  questions: SpeedQuizQuestion[];
+}
+
+// loadQuestions():
+const parsed: SpeedQuizGame = JSON.parse(data.contentJson);
+setQuestions(parsed.questions);  // parsed.questions = undefined vi contentJson chi co {questions: [...]}
+```
+
+**Giai phap**:
+
+Sua `loadQuestions()` de handle ca 2 format:
+
+```typescript
+const parsed = JSON.parse(data.contentJson);
+const questions: SpeedQuizQuestion[] = Array.isArray(parsed)
+  ? parsed  // Old format: raw array
+  : (parsed.questions || []);  // New format: {questions: [...]}
+setQuestions(questions);
+```
+
+**Files da sua**:
+- `edu_frontend/src/components/game/SpeedQuizGame.tsx` - sua loadQuestions()
+
+---
+
+## Hien trang hien tai
+
+### Java Backend (edu_minigame)
+- Build: SUCCESS (`mvn compile`)
+
+### Python AI (edu_minigame_AI)
+- Build: SUCCESS
+
+### Frontend (edu_frontend)
+- Build: SUCCESS (`npm run build`)
+
+---
+
+## Lenh khoi dong nhanh
+
+```bash
+# 1. PostgreSQL (Docker)
+docker run -d --name edu_postgres -p 5432:5432 -e POSTGRES_DB=edu_minigame_db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=123456 postgres:16
+
+# 2. Java Backend
+cd edu_minigame
+./mvnw spring-boot:run
+
+# 3. Python AI (terminal moi)
+cd edu_minigame_AI
+uvicorn app.main:app --reload --port 8000
+
+# 4. Frontend (terminal moi)
+cd edu_frontend
+npm run dev
+```
+
+---
+
+*Luu y: File `.env` chua secret khong duoc commit vao git. File `.env.example` la template.*

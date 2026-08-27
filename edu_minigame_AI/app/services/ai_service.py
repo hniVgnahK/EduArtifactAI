@@ -95,11 +95,12 @@ async def generate_minigame_from_text(
         logger.info("Gemini tra ve %d cau hoi hop le", len(validated_questions))
 
         # Validate toan bo response qua Pydantic model
+        # Wrap questions trong object {questions: [...]} de nhat quan voi Matching Pair
         response_model = AIMinigameResponse(
             title=ai_result.get("title", "Speed Quiz"),
             artifactType="SPEED_QUIZ",
             contentJson=json.dumps(
-                [q.model_dump() for q in validated_questions], ensure_ascii=False
+                {"questions": [q.model_dump() for q in validated_questions]}, ensure_ascii=False
             ),
         )
         return response_model.model_dump()
