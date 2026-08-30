@@ -18,4 +18,5 @@ public class GameRoomResponse {
     private Integer participantCount;
     private Integer maxPlayers;
     private Integer timeLimitSeconds;
+    private String hostUserId;
 }

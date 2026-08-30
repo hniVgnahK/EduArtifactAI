@@ -28,6 +28,11 @@ public class GameRoom extends BaseEntity {
     @JoinColumn(name = "artifact_id", nullable = false)
     private GameArtifact gameArtifact;
 
+    // ID cua giao vien tao phong (host)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "host_user_id", nullable = false)
+    private User hostUser;
+
     // Một phòng chơi có nhiều điểm số của học sinh
     @OneToMany(mappedBy = "gameRoom", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<ParticipantScore> participantScores;

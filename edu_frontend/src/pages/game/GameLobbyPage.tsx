@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import type { GameRoom, JoinRoomRequest, JoinRoomResponse } from '../../types';
 
 const PARTICIPANT_STORAGE_KEY = (roomCode: string) =>
@@ -16,12 +17,15 @@ interface StoredParticipant {
 export default function GameLobbyPage() {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [room, setRoom] = useState<GameRoom | null>(null);
   const [playerName, setPlayerName] = useState('');
   const [joinResponse, setJoinResponse] = useState<JoinRoomResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isJoining, setIsJoining] = useState(false);
   const [error, setError] = useState('');
+  const [isStarting, setIsStarting] = useState(false);
+  const [isEnding, setIsEnding] = useState(false);
   const pollIntervalRef = useRef<number | null>(null);
 
   // Khoi tao: load room + kiem tra participant da luu
@@ -125,6 +129,41 @@ export default function GameLobbyPage() {
     }
   };
 
+  const handleStartGame = async () => {
+    if (!code || !room || !isHost) return;
+
+    setIsStarting(true);
+    setError('');
+
+    try {
+      await apiService.startGame(code);
+      // WebSocket will broadcast to all players
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to start game');
+    } finally {
+      setIsStarting(false);
+    }
+  };
+
+  const handleEndGame = async () => {
+    if (!code || !room || !isHost) return;
+
+    setIsEnding(true);
+    setError('');
+
+    try {
+      await apiService.endGame(code);
+      navigate(`/game/${code}/leaderboard`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to end game');
+    } finally {
+      setIsEnding(false);
+    }
+  };
+
+  // Check if current user is the host
+  const isHost = user && room && user.userId === room.hostUserId;
+
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
       WAITING: 'bg-yellow-100 text-yellow-800',
@@ -190,6 +229,31 @@ export default function GameLobbyPage() {
           <p className="text-sm text-gray-500">
             Room code: <span className="font-mono font-bold text-primary-600">{joinResponse.roomCode}</span>
           </p>
+
+          {/* Show host controls if user is the host */}
+          {isHost && room && (
+            <div className="mt-6 pt-6 border-t border-gray-200">
+              <p className="text-sm text-gray-700 mb-4 font-semibold">Host Controls</p>
+              {room.status === 'WAITING' && (
+                <button
+                  onClick={handleStartGame}
+                  disabled={isStarting}
+                  className="w-full py-3 px-4 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                >
+                  {isStarting ? 'Starting...' : 'Start Game'}
+                </button>
+              )}
+              {room.status === 'PLAYING' && (
+                <button
+                  onClick={handleEndGame}
+                  disabled={isEnding}
+                  className="w-full py-3 px-4 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                >
+                  {isEnding ? 'Ending...' : 'End Game'}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -213,6 +277,11 @@ export default function GameLobbyPage() {
             </div>
             <h2 className="text-xl font-semibold text-gray-900">{room.artifactTitle}</h2>
             <p className="text-sm text-gray-500 mt-1">Type: {room.artifactType}</p>
+            {room.participantCount > 0 && (
+              <p className="text-sm text-gray-600 mt-2">
+                {room.participantCount} {room.participantCount === 1 ? 'player' : 'players'} waiting
+              </p>
+            )}
           </div>
         )}
 
@@ -222,32 +291,74 @@ export default function GameLobbyPage() {
           </div>
         )}
 
-        <form onSubmit={handleJoinRoom}>
-          <div className="mb-6">
-            <label htmlFor="playerName" className="block text-sm font-medium text-gray-700 mb-2">
-              Enter your name
-            </label>
-            <input
-              id="playerName"
-              type="text"
-              required
-              value={playerName}
-              onChange={(e) => setPlayerName(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-center text-lg"
-              placeholder="Your name"
-              minLength={2}
-              maxLength={50}
-            />
+        {/* Host controls - Show if user is logged in and is the host */}
+        {isHost && room && (
+          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <p className="text-sm font-semibold text-blue-900 mb-3 flex items-center gap-2">
+              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-3a2 2 0 11-4 0 2 2 0 014 0zm-2 4a5 5 0 00-4.546 2.916A5.986 5.986 0 0010 16a5.986 5.986 0 004.546-2.084A5 5 0 0010 11z" clipRule="evenodd" />
+              </svg>
+              Host Controls
+            </p>
+            {room.status === 'WAITING' && (
+              <button
+                onClick={handleStartGame}
+                disabled={isStarting || room.participantCount === 0}
+                className="w-full py-3 px-4 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                {isStarting ? 'Starting...' : 'Start Game'}
+              </button>
+            )}
+            {room.status === 'PLAYING' && (
+              <button
+                onClick={handleEndGame}
+                disabled={isEnding}
+                className="w-full py-3 px-4 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                {isEnding ? 'Ending...' : 'End Game'}
+              </button>
+            )}
+            {room.status === 'WAITING' && room.participantCount === 0 && (
+              <p className="text-xs text-blue-700 mt-2">Waiting for players to join...</p>
+            )}
           </div>
+        )}
 
-          <button
-            type="submit"
-            disabled={isJoining || room?.status === 'FINISHED'}
-            className="w-full py-3 px-4 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
-          >
-            {isJoining ? 'Joining...' : 'Join Game'}
-          </button>
-        </form>
+        {/* Join form - Show only if not host or if host wants to participate */}
+        {!isHost && (
+          <form onSubmit={handleJoinRoom}>
+            <div className="mb-6">
+              <label htmlFor="playerName" className="block text-sm font-medium text-gray-700 mb-2">
+                Enter your name
+              </label>
+              <input
+                id="playerName"
+                type="text"
+                required
+                value={playerName}
+                onChange={(e) => setPlayerName(e.target.value)}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-center text-lg"
+                placeholder="Your name"
+                minLength={2}
+                maxLength={50}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isJoining || room?.status === 'FINISHED'}
+              className="w-full py-3 px-4 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+            >
+              {isJoining ? 'Joining...' : 'Join Game'}
+            </button>
+          </form>
+        )}
+
+        {isHost && (
+          <div className="text-center text-sm text-gray-600 mb-4">
+            You are the host of this game room
+          </div>
+        )}
 
         <button
           onClick={() => navigate('/')}

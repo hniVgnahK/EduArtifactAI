@@ -21,9 +21,11 @@ export interface RegisterRequest {
 
 export interface AuthResponse {
   token: string;
+  userId: string;
   email: string;
   username: string;
-  role: 'TEACHER' | 'STUDENT';
+  role: string;
+  message?: string;
 }
 
 // Game Artifact Types
@@ -65,6 +67,7 @@ export interface GameRoom {
   participantCount: number;
   maxPlayers?: number;
   timeLimitSeconds?: number;
+  hostUserId?: string;
 }
 
 export interface CreateRoomRequest {

@@ -47,13 +47,20 @@ public class AuthServiceImpl implements AuthService {
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(Role.EDUCATOR);
 
-        userRepository.save(user);
+        User savedUser = userRepository.save(user);
         log.info("Dang ky thanh cong - email: {}", request.getEmail());
 
-        UserDetails userDetails = new CustomUserDetails(user);
+        UserDetails userDetails = new CustomUserDetails(savedUser);
         String token = jwtUtil.generateToken(userDetails);
 
-        return new AuthResponse(token, "Dang ky thanh cong!");
+        return AuthResponse.builder()
+                .token(token)
+                .userId(savedUser.getId().toString())
+                .email(savedUser.getEmail())
+                .username(savedUser.getUsername())
+                .role(savedUser.getRole().name())
+                .message("Dang ky thanh cong!")
+                .build();
     }
 
     @Override
@@ -70,6 +77,17 @@ public class AuthServiceImpl implements AuthService {
         final UserDetails userDetails = userDetailsService.loadUserByUsername(request.getEmail());
         final String token = jwtUtil.generateToken(userDetails);
 
-        return new AuthResponse(token, "Dang nhap thanh cong!");
+        // Get user from database to return full info
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+        return AuthResponse.builder()
+                .token(token)
+                .userId(user.getId().toString())
+                .email(user.getEmail())
+                .username(user.getUsername())
+                .role(user.getRole().name())
+                .message("Dang nhap thanh cong!")
+                .build();
     }
 }

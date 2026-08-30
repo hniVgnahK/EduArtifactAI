@@ -36,8 +36,10 @@ Hoan thien game mechanics cho Matching Game, them WebSocket real-time, va fix co
 | 3.3 | WebSocket Real-time Infrastructure | HOAN THANH |
 | 3.4 | Service Interfaces (Architectural Fix) | HOAN THANH |
 | 3.5 | API Enhancement - CreateRoom Config | HOAN THANH |
-| 3.6 | Host Controls trong GameLobby | CHUA BAT DAU |
+| 3.6 | Host Controls trong GameLobby | HOAN THANH |
 | 3.7 | Docker Compose Setup | CHUA BAT DAU |
+
+**Tien do**: 6/7 tasks da hoan thanh (85.7%)
 
 ---
 
@@ -295,6 +297,62 @@ ALTER TABLE game_rooms ADD COLUMN time_limit_seconds INT DEFAULT 300;
   "timeLimitSeconds": 180
 }
 ```
+
+---
+
+### Phase 3.6: Host Controls trong GameLobby
+
+**Trang thai**: HOAN THANH
+**Ngay hoan thanh**: 2026-08-30
+
+**Mo ta**: Cho phep giao vien (host) dieu khien game room tu UI - Start/End game.
+
+**Tinh nang**:
+- Check isHost: So sanh `currentUser.userId` voi `room.hostUserId`
+- Hien thi nut "Start Game" khi room status = WAITING
+- Hien thi nut "End Game" khi room status = PLAYING
+- Chi host moi thay duoc cac nut dieu khien
+- Hoc sinh chi thay thong bao "Waiting for game to start..."
+
+**Files da sua**:
+
+| File | Thay doi |
+|------|----------|
+| `edu_minigame/.../dto/Response/AuthResponse.java` | Them `userId`, `email`, `username`, `role` |
+| `edu_minigame/.../service/AuthServiceImpl.java` | Tra ve full user info trong JWT response |
+| `edu_minigame/.../entity/GameRoom.java` | Them field `hostUser` (ManyToOne -> User) |
+| `edu_minigame/.../dto/Response/GameRoomResponse.java` | Them field `hostUserId` |
+| `edu_minigame/.../service/GameRoomServiceImpl.java` | Lay `currentUser` tu SecurityContext, gan vao `room.hostUser` |
+| `edu_frontend/src/types/index.ts` | Update `AuthResponse` va `GameRoom` types |
+| `edu_frontend/src/pages/game/GameLobbyPage.tsx` | Them logic `isHost`, conditional rendering buttons, handlers |
+
+**Luong nguoi dung**:
+
+```
+1. Giao vien login -> Tao room -> Room URL chua hostUserId
+2. Giao vien vao /game/{code} -> Frontend check isHost = true
+3. Hien thi Host Controls panel voi nut "Start Game"
+4. Giao vien click Start -> API POST /rooms/{code}/start
+5. Backend broadcast WebSocket event "game_started"
+6. Tat ca nguoi choi navigate sang GamePlayPage
+7. Giao vien co the click "End Game" de ket thuc tro choi
+```
+
+**Database Migration can thuc hien**:
+
+```sql
+-- Them cot host_user_id vao bang game_rooms
+ALTER TABLE game_rooms ADD COLUMN host_user_id UUID;
+ALTER TABLE game_rooms ADD CONSTRAINT fk_game_rooms_host_user 
+    FOREIGN KEY (host_user_id) REFERENCES users(id);
+```
+
+**Verification**:
+- [x] Backend compile thanh cong (`mvn clean compile`)
+- [x] Frontend build thanh cong (`npm run build`)
+- [ ] Teacher login -> Create room -> See "Start Game" button (CAN TEST THU NGHIEM)
+- [ ] Student join -> Khong thay nut Start/End (CAN TEST THU NGHIEM)
+- [ ] Click Start -> WebSocket broadcast -> Players navigate (CAN TEST THU NGHIEM)
 
 ---
 

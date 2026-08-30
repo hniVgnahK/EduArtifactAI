@@ -40,6 +40,7 @@ public class GameRoomServiceImpl implements GameRoomService {
     private final GameArtifactRepository gameArtifactRepository;
     private final ParticipantScoreRepository participantScoreRepository;
     private final GameWebSocketHandler webSocketHandler;
+    private final com.fabulous.edu_minigame.repository.UserRepository userRepository;
 
     private static final String ROOM_CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int ROOM_CODE_LENGTH = 6;
@@ -53,12 +54,21 @@ public class GameRoomServiceImpl implements GameRoomService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Khong tim thay artifact voi ID: " + request.getArtifactId()));
 
+        // Get current authenticated user from SecurityContext
+        org.springframework.security.core.Authentication authentication = 
+            org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        
+        String userEmail = authentication.getName(); // Email is used as username in our system
+        com.fabulous.edu_minigame.entity.User currentUser = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Cannot find authenticated user"));
+
         String roomCode = generateUniqueRoomCode();
 
         GameRoom room = new GameRoom();
         room.setRoomCode(roomCode);
         room.setStatus(RoomStatus.WAITING);
         room.setGameArtifact(artifact);
+        room.setHostUser(currentUser);
 
         // Set optional config
         if (request.getMaxPlayers() != null) {
@@ -69,8 +79,8 @@ public class GameRoomServiceImpl implements GameRoomService {
         }
 
         GameRoom savedRoom = gameRoomRepository.save(room);
-        log.info("Da tao phong choi thanh cong - roomCode={}, roomId={}, maxPlayers={}, timeLimit={}",
-                roomCode, savedRoom.getId(), savedRoom.getMaxPlayers(), savedRoom.getTimeLimitSeconds());
+        log.info("Da tao phong choi thanh cong - roomCode={}, roomId={}, hostUserId={}, maxPlayers={}, timeLimit={}",
+                roomCode, savedRoom.getId(), savedRoom.getHostUser().getId(), savedRoom.getMaxPlayers(), savedRoom.getTimeLimitSeconds());
 
         return mapToResponse(savedRoom);
     }
@@ -311,6 +321,7 @@ public class GameRoomServiceImpl implements GameRoomService {
                 .participantCount(participantCount)
                 .maxPlayers(room.getMaxPlayers())
                 .timeLimitSeconds(room.getTimeLimitSeconds())
+                .hostUserId(room.getHostUser() != null ? room.getHostUser().getId().toString() : null)
                 .build();
     }
 }
