@@ -41,18 +41,19 @@ public class GameArtifactController {
     public ResponseEntity<ApiResponse<GameArtifact>> generateGame(
             @RequestParam("file") MultipartFile file,
             @RequestParam("title") String title,
+            @RequestParam(value = "artifactType", defaultValue = "SPEED_QUIZ") String artifactType,
             @RequestParam(value = "numQuestions", defaultValue = "5") int numQuestions,
             @RequestParam(value = "timePerQuestion", defaultValue = "15") int timePerQuestion,
             @RequestParam(value = "difficulty", defaultValue = "Trung binh") String difficulty,
             @RequestParam(value = "language", defaultValue = "Tieng Viet") String language,
             @RequestParam(value = "focusArea", defaultValue = "Tong hop kien thuc cot loi") String focusArea
     ) {
-        log.info("Nhan yeu cau tao game - file={}, title={}, numQuestions={}, difficulty={}, language={}",
-                file.getOriginalFilename(), title, numQuestions, difficulty, language);
+        log.info("Nhan yeu cau tao game - file={}, title={}, artifactType={}, numQuestions={}, difficulty={}, language={}",
+                file.getOriginalFilename(), title, artifactType, numQuestions, difficulty, language);
 
         try {
             GameArtifact artifact = gameArtifactService.generateGameFromLecture(
-                    file, title, numQuestions, timePerQuestion, difficulty, language, focusArea);
+                    file, title, artifactType, numQuestions, timePerQuestion, difficulty, language, focusArea);
             return ResponseEntity.ok(ApiResponse.success("Tao game thanh cong", artifact));
 
         } catch (IOException e) {

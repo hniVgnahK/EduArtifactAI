@@ -52,17 +52,17 @@ public class GameArtifactServiceImpl implements GameArtifactService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public GameArtifact generateGameFromLecture(
-            MultipartFile file, String title, int numQuestions, int timePerQuestion,
+            MultipartFile file, String title, String artifactType, int numQuestions, int timePerQuestion,
             String difficulty, String language, String focusArea) throws IOException {
 
-        log.info("Bat dau tao game tu file bai giang: title={}, numQuestions={}, difficulty={}, language={}",
-                title, numQuestions, difficulty, language);
+        log.info("Bat dau tao game tu file bai giang: title={}, artifactType={}, numQuestions={}, difficulty={}, language={}",
+                title, artifactType, numQuestions, difficulty, language);
 
         Lecture savedLecture = saveLectureLocally(file, title);
         log.info("Da luu lecture: id={}, filePath={}", savedLecture.getId(), savedLecture.getFilePath());
 
         AiGameResponse aiResponse = callPythonAiService(
-                savedLecture.getFilePath(), file.getOriginalFilename(),
+                savedLecture.getFilePath(), file.getOriginalFilename(), artifactType,
                 numQuestions, timePerQuestion, difficulty, language, focusArea);
         log.info("AI tra ve ket qua: title={}, artifactType={}",
                 aiResponse.getTitle(), aiResponse.getArtifactType());
@@ -104,8 +104,18 @@ public class GameArtifactServiceImpl implements GameArtifactService {
     }
 
     private AiGameResponse callPythonAiService(
-            String filePath, String originalFileName, int numQuestions, int timePerQuestion,
+            String filePath, String originalFileName, String artifactType, int numQuestions, int timePerQuestion,
             String difficulty, String language, String focusArea) throws IOException {
+
+        // Xac dinh endpoint Python dua tren artifactType
+        String pythonEndpoint;
+        if ("MATCHING_PAIR".equals(artifactType)) {
+            pythonEndpoint = "http://localhost:8000/api/ai/generate/matching";
+            log.info("Routing to Matching Game endpoint: {}", pythonEndpoint);
+        } else {
+            pythonEndpoint = pythonApiUrl; // Default: Speed Quiz
+            log.info("Routing to Speed Quiz endpoint: {}", pythonEndpoint);
+        }
 
         byte[] fileBytes = Files.readAllBytes(Paths.get(filePath));
 
@@ -126,14 +136,14 @@ public class GameArtifactServiceImpl implements GameArtifactService {
 
         try {
             return webClient.post()
-                    .uri(pythonApiUrl)
+                    .uri(pythonEndpoint)
                     .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
                     .body(org.springframework.web.reactive.function.BodyInserters.fromMultipartData(builder.build()))
                     .retrieve()
                     .bodyToMono(AiGameResponse.class)
                     .block();
         } catch (Exception e) {
-            log.error("Loi khi goi Python AI Service tai URL={}: {}", pythonApiUrl, e.getMessage(), e);
+            log.error("Loi khi goi Python AI Service tai URL={}: {}", pythonEndpoint, e.getMessage(), e);
             throw e;
         }
     }
@@ -286,6 +296,7 @@ public class GameArtifactServiceImpl implements GameArtifactService {
             String filePath, String title, int numQuestions, int timePerQuestion,
             String difficulty, String language, String focusArea) throws IOException {
 
+        // Default: Speed Quiz endpoint cho regenerate
         byte[] fileBytes = Files.readAllBytes(Paths.get(filePath));
 
         org.springframework.core.io.ByteArrayResource resource = new org.springframework.core.io.ByteArrayResource(fileBytes) {

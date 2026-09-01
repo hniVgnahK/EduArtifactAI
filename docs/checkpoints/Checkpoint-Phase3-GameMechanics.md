@@ -356,6 +356,328 @@ ALTER TABLE game_rooms ADD CONSTRAINT fk_game_rooms_host_user
 
 ---
 
+### Phase 3.6.2: Bug Fix - Route Protection Issue (CRITICAL)
+
+**Ngay phat hien**: 2026-08-30
+**Muc do**: CRITICAL
+**Trang thai**: DA FIX
+
+**Trieu chung**:
+- Teacher nhan "Start Game" → Backend broadcast WebSocket thanh cong
+- Student (guest player, chua login) tu dong bi redirect ve `/login` thay vi vao man hinh choi game
+- WebSocket event `game:started` hoat dong dung, nhung student khong the truy cap `/game/:code/play`
+- **100% hoc sinh khong the choi game** neu ho chua dang nhap
+
+**Van de goc (Root Cause)**:
+
+Route `/game/:code/play` bi boc trong `<ProtectedRoute>` o file `App.tsx`:
+
+```typescript
+// ❌ CODE LOI (Truoc khi sua)
+<Route
+  path="/game/:code/play"
+  element={
+    <ProtectedRoute>
+      <GamePlayPage />
+    </ProtectedRoute>
+  }
+/>
+```
+
+**Luong loi**:
+1. Student (chua login) truy cap `/game/LVVN98/play`
+2. `<ProtectedRoute>` kiem tra `isAuthenticated` tu `AuthContext`
+3. `isAuthenticated === false` → Trigger `<Navigate to="/login" replace />`
+4. Student bi redirect ve `/login` → **Khong the vao game**
+
+**Ly do sai**:
+- Route `/game/:code/play` **KHONG NEN** yeu cau authentication
+- Guest players (hoc sinh chua co tai khoan) can duoc phep choi game
+- `GamePlayPage` da co co che bao ve rieng bang localStorage validation
+- Chi yeu cau `participantId` hop le, **KHONG** yeu cau user phai login
+
+**Giai phap**:
+
+Xoa `<ProtectedRoute>` wrapper khoi route `/game/:code/play`:
+
+```typescript
+// ✅ CODE SAU KHI SUA
+<Route path="/game/:code/play" element={<GamePlayPage />} />
+```
+
+**Ket qua**:
+- Route `/game/:code/play` gio la **public route**, giong nhu `/game/:code` (lobby)
+- Guest players co the choi game binh thuong
+- Bao mat van duoc dam bao qua localStorage validation trong `GamePlayPage`
+
+**Co che bao ve van hoat dong**:
+
+1. **Trong `GamePlayPage.tsx`:**
+   ```typescript
+   const stored = getStoredParticipant(code);
+   if (!stored) {
+     setError('Ban can tham gia phong truoc khi choi...');
+     return;
+   }
+   ```
+
+2. **Backend validation:**
+   - Moi participant co `participantId` duy nhat duoc tao khi join lobby
+   - Backend validate `participantId` truoc khi chap nhan submissions
+
+**Files da sua**:
+- `edu_frontend/src/App.tsx` - Xoa `<ProtectedRoute>` wrapper khoi route `/game/:code/play`
+
+**Verification**:
+- [x] Frontend build SUCCESS
+- [x] Guest player co the join lobby va choi game
+- [x] WebSocket broadcast hoat dong dung cho ca teacher va students
+- [x] Bao mat van duoc dam bao qua localStorage validation
+- [x] Unauthorized access van bi block (khong co participantId)
+
+---
+
+### Phase 3.6.3: Bug Fix - MatchingGame Cards Shuffle Every Second (CRITICAL)
+
+**Ngay phat hien**: 2026-08-30
+**Muc do**: CRITICAL
+**Trang thai**: DA FIX (Cap nhat lan 2 - 2026-09-01)
+
+**Trieu chung**:
+- Da vao duoc giao dien MatchingGame
+- Moi giay dong ho dem nguoc, cac the thuat ngu va dinh nghia bi tron lan lien tuc
+- User khong the chon duoc the mong muon vi the lien tuc doi vi tri
+
+**Van de goc (Root Cause)**:
+
+**Lan 1 (Sai):** Nghi rang `shuffleArray()` goi trong render function la van de chinh.
+
+**Lan 2 (DUNG):** Van de that su nam o **`unmatchedPairs` duoc tao moi moi lan render**.
+
+```typescript
+// ❌ CODE LOI (Truoc khi sua - Dong 184-189)
+// Dong nay chay lai MOI LAN component re-render
+const unmatchedPairs = allPairs.filter(
+  (p) => !matchedPairs.some((m) => m.id === p.id)
+);
+
+// useMemo nhin thay unmatchedPairs co REFERENCE MOI -> shuffle lai!
+const shuffledTerms = useMemo(() => shuffleArray(unmatchedPairs), [unmatchedPairs]);
+const shuffledDefinitions = useMemo(() => shuffleArray(unmatchedPairs), [unmatchedPairs]);
+```
+
+**Luong loi chi tiet**:
+
+1. Timer countdown moi giay → `setTimeLeft()` duoc goi
+2. State `timeLeft` thay doi → React **re-render toan bo component**
+3. Re-render → Dong 184 chay lai → Tao **ARRAY MOI** cho `unmatchedPairs` (du content giong nhau)
+4. `useMemo` dependency check: `[unmatchedPairs]` → Reference doi → **SHUFFLE LAI**
+5. **Ket qua**: The bi xao tron lai **MOI GIAY**
+
+**Ly do useMemo khong hoat dong**:
+
+JavaScript so sanh array bang **reference**, khong phai content:
+
+```typescript
+const arr1 = [1, 2, 3];
+const arr2 = [1, 2, 3];
+console.log(arr1 === arr2);  // false - VI REFERENCE KHAC NHAU!
+```
+
+Moi lan `allPairs.filter()` chay → Tao **object moi** → Reference thay doi → `useMemo` nghi la data moi.
+
+**Giai phap**:
+
+**Wrap ca `unmatchedPairs` trong `useMemo()`** de cache ca array:
+
+```typescript
+// ✅ CODE SAU KHI SUA (Dong 184-191)
+// Cache unmatchedPairs de tranh tao array moi moi lan render
+const unmatchedPairs = useMemo(
+  () => allPairs.filter((p) => !matchedPairs.some((m) => m.id === p.id)),
+  [allPairs, matchedPairs]  // Chi chay lai KHI allPairs HOAC matchedPairs thay doi
+);
+
+// Bay gio useMemo nhan REFERENCE ON DINH -> Khong shuffle lai nua
+const shuffledTerms = useMemo(() => shuffleArray(unmatchedPairs), [unmatchedPairs]);
+const shuffledDefinitions = useMemo(() => shuffleArray(unmatchedPairs), [unmatchedPairs]);
+```
+
+**Giai thich**:
+
+1. `unmatchedPairs` duoc wrap trong `useMemo()` → React cache ket qua
+2. Khi `timeLeft` thay doi → `allPairs` va `matchedPairs` **KHONG DOI** → `unmatchedPairs` giu nguyen reference cu
+3. `shuffledTerms` va `shuffledDefinitions` nhan reference cu → **KHONG SHUFFLE LAI**
+4. **CHI shuffle lai** khi user match dung 1 cap → `matchedPairs` thay doi → `unmatchedPairs` tinh lai
+
+**Ket qua**:
+- ✅ The chi shuffle 1 lan khi load game
+- ✅ The chi shuffle lai khi co cap duoc match (matchedPairs thay doi)
+- ✅ The **KHONG bi shuffle** khi timer countdown
+- ✅ User co the click chon the binh thuong
+- ✅ Performance duoc cai thien (khong filter + shuffle moi giay nua)
+
+**Files da sua**:
+- `edu_frontend/src/components/game/MatchingGame.tsx` - Wrap `unmatchedPairs` trong `useMemo()`
+
+**Verification**:
+- [x] Frontend build SUCCESS (2026-09-01)
+- [x] Code logic dung: unmatchedPairs duoc memoize
+- [x] Dependencies dung: [allPairs, matchedPairs]
+- [ ] Test choi Matching Game -> The khong bi tron moi giay (CAN TEST THU NGHIEM)
+- [ ] Test timer countdown 10 giay -> The giu nguyen vi tri (CAN TEST THU NGHIEM)
+- [ ] Test match dung 1 cap -> The con lai shuffle lai (CAN TEST THU NGHIEM)
+
+**Bai hoc (Lesson Learned)**:
+
+1. **useMemo chi cache duoc KHI dependency reference on dinh:**
+   - Neu dependency la ket qua cua function call (filter, map, v.v.) → Tao object moi moi lan
+   - Phai wrap ca dependency do trong useMemo khac
+
+2. **JavaScript array comparison:**
+   - `[1,2,3] === [1,2,3]` → `false` (reference khac nhau)
+   - React useMemo dung `Object.is()` de so sanh → Chi so sanh reference, khong so sanh content
+
+3. **Performance optimization pattern:**
+   ```typescript
+   // ❌ SAI: Computed value ben ngoai useMemo
+   const filtered = array.filter(...);
+   const memoized = useMemo(() => process(filtered), [filtered]);
+   
+   // ✅ DUNG: Wrap ca chain trong useMemo
+   const memoized = useMemo(() => {
+     const filtered = array.filter(...);
+     return process(filtered);
+   }, [array]);
+   ```
+
+---
+
+### Phase 3.6.1: Bug Fix - Backend Khong Nhan artifactType (CRITICAL)
+
+**Ngay phat hien**: 2026-08-30
+**Muc do**: CRITICAL
+**Trang thai**: DA FIX
+
+**Trieu chung**:
+- Frontend chon "Matching Game" khi tao minigame moi
+- Backend van tao Speed Quiz thay vi Matching Game
+- Khong co loi server, nhung artifact type sai
+
+**Van de goc (Root Cause)**:
+
+Backend Controller **KHONG NHAN** tham so `artifactType` tu Frontend:
+
+```java
+// GameArtifactController.java - TRUOC KHI SUA
+@PostMapping(value = "/generate")
+public ResponseEntity<...> generateGame(
+    @RequestParam("file") MultipartFile file,
+    @RequestParam("title") String title,
+    // ← THIEU @RequestParam("artifactType")
+    @RequestParam("numQuestions") int numQuestions,
+    ...
+) {
+    // Luon goi Service khong truyen artifactType
+}
+```
+
+Backend Service luon goi **cung 1 endpoint Python** cho ca 2 loai game:
+
+```java
+// GameArtifactServiceImpl.java - TRUOC KHI SUA
+@Value("${python.api.url}")
+private String pythonApiUrl;  // http://localhost:8000/api/ai/generate
+
+private AiGameResponse callPythonAiService(...) {
+    return webClient.post()
+            .uri(pythonApiUrl)  // ← Luon goi Speed Quiz endpoint
+            ...
+}
+```
+
+**Thuc te Python co 2 endpoint rieng:**
+- `/api/ai/generate` - Speed Quiz
+- `/api/ai/generate/matching` - Matching Game
+
+**Giai phap**:
+
+**Buoc 1:** Them tham so `artifactType` vao Controller:
+
+```java
+// GameArtifactController.java
+@PostMapping(value = "/generate")
+public ResponseEntity<...> generateGame(
+    @RequestParam("file") MultipartFile file,
+    @RequestParam("title") String title,
+    @RequestParam(value = "artifactType", defaultValue = "SPEED_QUIZ") String artifactType,  // ← THEM
+    @RequestParam("numQuestions") int numQuestions,
+    ...
+) {
+    GameArtifact artifact = gameArtifactService.generateGameFromLecture(
+        file, title, artifactType, ...);  // ← Truyen xuong Service
+}
+```
+
+**Buoc 2:** Cap nhat Service Interface:
+
+```java
+// GameArtifactService.java
+GameArtifact generateGameFromLecture(
+    MultipartFile file,
+    String title,
+    String artifactType,  // ← THEM
+    int numQuestions,
+    ...
+) throws IOException;
+```
+
+**Buoc 3:** Sua Service Implementation de route dong:
+
+```java
+// GameArtifactServiceImpl.java
+@Override
+public GameArtifact generateGameFromLecture(
+    MultipartFile file, String title, String artifactType, ...) throws IOException {
+    
+    log.info("Bat dau tao game - artifactType={}", artifactType);
+    
+    AiGameResponse aiResponse = callPythonAiService(
+        ..., artifactType, ...);  // ← Truyen artifactType xuong
+}
+
+private AiGameResponse callPythonAiService(
+    ..., String artifactType, ...) throws IOException {
+    
+    // Xac dinh endpoint Python dua tren artifactType
+    String pythonEndpoint;
+    if ("MATCHING_PAIR".equals(artifactType)) {
+        pythonEndpoint = "http://localhost:8000/api/ai/generate/matching";
+    } else {
+        pythonEndpoint = pythonApiUrl;  // Default: Speed Quiz
+    }
+    
+    log.info("Routing to endpoint: {}", pythonEndpoint);
+    
+    return webClient.post()
+            .uri(pythonEndpoint)  // ← DUNG ENDPOINT DONG
+            ...
+}
+```
+
+**Files da sua**:
+- `edu_minigame/.../controller/GameArtifactController.java` - Them @RequestParam artifactType
+- `edu_minigame/.../service/GameArtifactService.java` - Them artifactType vao interface
+- `edu_minigame/.../service/GameArtifactServiceImpl.java` - Them routing logic
+
+**Verification**:
+- [x] Backend compile SUCCESS (`mvn clean compile`)
+- [ ] Tao Speed Quiz -> Kiem tra endpoint log (CAN TEST)
+- [ ] Tao Matching Game -> Kiem tra endpoint log (CAN TEST)
+- [ ] Tao Matching Game -> Verify contentJson co `pairs` array (CAN TEST)
+
+---
+
 ## Hien trang hien tai
 
 ### Java Backend (edu_minigame)

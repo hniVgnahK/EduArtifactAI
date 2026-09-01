@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiService } from '../../services/api';
 import type { MatchingPair, Leaderboard } from '../../types';
 import LeaderboardComponent from './Leaderboard';
@@ -191,14 +191,15 @@ export default function MatchingGame({
     }
   }, [roomCode]);
 
-  // Get unmatched pairs
-  const unmatchedPairs = allPairs.filter(
-    (p) => !matchedPairs.some((m) => m.id === p.id)
+  // Get unmatched pairs (memoized to prevent creating new array reference every render)
+  const unmatchedPairs = useMemo(
+    () => allPairs.filter((p) => !matchedPairs.some((m) => m.id === p.id)),
+    [allPairs, matchedPairs]
   );
 
-  // Shuffle terms and definitions for display
-  const shuffledTerms = shuffleArray(unmatchedPairs);
-  const shuffledDefinitions = shuffleArray(unmatchedPairs);
+  // Shuffle terms and definitions for display (memoized to prevent re-shuffle on every render)
+  const shuffledTerms = useMemo(() => shuffleArray(unmatchedPairs), [unmatchedPairs]);
+  const shuffledDefinitions = useMemo(() => shuffleArray(unmatchedPairs), [unmatchedPairs]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);

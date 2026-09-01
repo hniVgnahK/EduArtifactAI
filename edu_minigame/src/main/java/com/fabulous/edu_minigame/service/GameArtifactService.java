@@ -22,6 +22,7 @@ public interface GameArtifactService {
     GameArtifact generateGameFromLecture(
             org.springframework.web.multipart.MultipartFile file,
             String title,
+            String artifactType,
             int numQuestions,
             int timePerQuestion,
             String difficulty,

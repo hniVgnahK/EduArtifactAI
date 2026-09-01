@@ -68,14 +68,7 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/game/:code/play"
-        element={
-          <ProtectedRoute>
-            <GamePlayPage />
-          </ProtectedRoute>
-        }
-      />
+      <Route path="/game/:code/play" element={<GamePlayPage />} />
     </Routes>
   );
 }
