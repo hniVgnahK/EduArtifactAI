@@ -5,7 +5,8 @@ import json
 from google import genai
 from google.genai import types
 
-from app.schemas.ai_schemas import AIMinigameResponse, AIQuestion, AIMatchingGameResponse, MatchingPair
+from app.schemas.ai_schemas import AIMinigameResponse, AIQuestion, AIMatchingGameResponse, MatchingPair, AICrosswordResponse
+from app.services.crossword_algorithm import generate_crossword_grid
 
 logger = logging.getLogger(__name__)
 
@@ -205,3 +206,148 @@ async def generate_matching_game_from_text(
     except Exception as e:
         logger.exception("Loi khi xu ly Matching Game AI: %s", e)
         raise Exception(f"Loi khi xu ly Matching Game AI: {e}") from e
+
+
+async def generate_crossword_from_text(
+    text: str, grid_size: int, difficulty: str, language: str, focus_area: str
+) -> dict:
+    """
+    Sinh Crossword Game tu van ban bai giang.
+    Tra ve dict tuong thich voi AiGameResponse.java:
+        {"title", "artifactType", "contentJson"}
+    
+    Args:
+        text: Noi dung bai giang
+        grid_size: Kich thuoc luoi (10, 12, 15)
+        difficulty: Muc do kho
+        language: Ngon ngu
+        focus_area: Trong tam kien thuc
+    
+    Returns:
+        dict voi cau truc AiGameResponse
+    """
+    # Tinh so tu dua tren grid size
+    num_words_map = {
+        10: 8,   # Grid 10x10 -> 8 tu
+        12: 10,  # Grid 12x12 -> 10 tu
+        15: 12   # Grid 15x15 -> 12 tu
+    }
+    num_words = num_words_map.get(grid_size, 10)
+    
+    prompt = f"""
+    Ban la mot chuyen gia thiet ke chuong trinh giang day va tao tro choi giao duc xuat sac.
+    Hay doc ky noi dung bai giang duoi day va tao ra mot tro choi o chu (Crossword).
+
+    YEU CAU CAU HINH:
+    - So luong tu: Chinh xac {num_words} tu.
+    - Muc do kho: {difficulty}. (Hay dieu chinh do dai va do phuc tap cua cac tu cho phu hop).
+    - Ngon ngu dau ra: {language}.
+    - Trong tam kien thuc: {focus_area}.
+    - Do dai tu: Toi thieu 3 ky tu, toi da 12 ky tu.
+
+    YEU CAU BAT BUOC:
+    1. Moi tu phai co chinh xac 1 goi y (clue) mo ta ro rang.
+    2. Cac tu khong duoc trung lap.
+    3. Chi su dung chu cai, khong co dau cach, so, hoac ky tu dac biet trong tu.
+    4. Goi y phai chi tiet, giup nguoi choi tim ra tu de dang.
+    5. TRA VE KET QUA DUOI DANG CHUOI JSON THEO DUNG CAU TRUC MAU SAU (Khong them bat ky van ban giai thich nao khac):
+    {{
+        "title": "Tieu de Crossword",
+        "words": [
+            {{
+                "word": "PYTHON",
+                "clue": "Ngon ngu lap trinh duoc dat ten theo loai ran"
+            }},
+            {{
+                "word": "DATABASE",
+                "clue": "He thong luu tru du lieu co cau truc"
+            }}
+        ]
+    }}
+
+    NOI DUNG BAI GIANG:
+    {text}
+    """
+
+    logger.info(
+        "Bat dau goi Gemini cho Crossword - grid_size=%d, num_words=%d, difficulty=%s, language=%s",
+        grid_size, num_words, difficulty, language,
+    )
+
+    try:
+        response = await _get_client().aio.models.generate_content(
+            model='gemini-2.0-flash-exp',
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.7
+            )
+        )
+
+        raw_text = response.text
+        logger.debug("Raw AI response for Crossword (first 200 chars): %s", raw_text[:200])
+
+        # Lam sach chuoi
+        match = re.search(r"```(?:json)?(.*?)```", raw_text, re.DOTALL)
+        if match:
+            raw_text = match.group(1).strip()
+
+        ai_result = json.loads(raw_text.strip())
+
+        # Extract words va clues
+        words_data = ai_result.get("words", [])
+        if len(words_data) < 2:
+            raise ValueError(f"AI tra ve qua it tu: {len(words_data)}")
+        
+        # Chuyen thanh format (word, clue) tuples
+        words_with_clues = [(w["word"].upper().replace(" ", ""), w["clue"]) for w in words_data]
+        
+        # Validate words chi chua chu cai
+        for word, _ in words_with_clues:
+            if not word.isalpha():
+                raise ValueError(f"Tu '{word}' chua ky tu khong hop le")
+        
+        logger.info("Gemini tra ve %d tu hop le", len(words_with_clues))
+
+        # Generate crossword grid bang algorithm
+        crossword_grid = generate_crossword_grid(words_with_clues, grid_size)
+        
+        if crossword_grid is None:
+            raise Exception("Khong the tao crossword grid tu cac tu AI tra ve")
+        
+        # Chuyen grid thanh cell list
+        grid_cells = crossword_grid.to_cell_list()
+        
+        # Chuyen placements thanh clue list
+        clues = []
+        for placement in crossword_grid.placements:
+            clues.append({
+                "id": placement.number,
+                "direction": placement.direction,
+                "number": placement.number,
+                "clue": placement.clue,
+                "answer": placement.word,
+                "start_row": placement.start_row,
+                "start_col": placement.start_col
+            })
+        
+        # Tao contentJson
+        content_json = json.dumps({
+            "size": grid_size,
+            "grid": grid_cells,
+            "clues": clues
+        }, ensure_ascii=False)
+        
+        logger.info("Crossword generated: size=%d, cells=%d, clues=%d", 
+                   grid_size, len(grid_cells), len(clues))
+
+        # Tra ve format tuong thich voi Java AiGameResponse
+        return {
+            "title": ai_result.get("title", "Crossword Game"),
+            "artifactType": "CROSSWORD",
+            "contentJson": content_json
+        }
+
+    except Exception as e:
+        logger.exception("Loi khi xu ly Crossword AI: %s", e)
+        raise Exception(f"Loi khi xu ly Crossword AI: {e}") from e

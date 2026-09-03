@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { apiService } from '../../services/api';
 import SpeedQuizGame from '../../components/game/SpeedQuizGame';
 import MatchingGame from '../../components/game/MatchingGame';
+import CrosswordGame from '../../components/game/CrosswordGame';
 import type { GameRoom } from '../../types';
 
 interface StoredParticipant {
@@ -113,6 +114,17 @@ export default function GamePlayPage() {
   if (room.artifactType === 'MATCHING_PAIR') {
     return (
       <MatchingGame
+        roomCode={code!}
+        participantId={participant.participantId}
+        playerName={participant.playerName}
+        onExit={handleExit}
+      />
+    );
+  }
+
+  if (room.artifactType === 'CROSSWORD') {
+    return (
+      <CrosswordGame
         roomCode={code!}
         participantId={participant.participantId}
         playerName={participant.playerName}

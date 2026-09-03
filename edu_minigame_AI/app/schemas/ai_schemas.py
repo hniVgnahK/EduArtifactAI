@@ -103,3 +103,84 @@ class AIMatchingGameResponse(BaseModel):
         if len(definitions) != len(set(definitions)):
             raise ValueError("Cac dinh nghia khong duoc trung nhau")
         return v
+
+
+class CrosswordCell(BaseModel):
+    """Mot o trong luoi Crossword."""
+    row: int = Field(..., ge=0, description="Vi tri hang (0-indexed)")
+    col: int = Field(..., ge=0, description="Vi tri cot (0-indexed)")
+    letter: str = Field(..., min_length=1, max_length=1, description="Chu cai (uppercase)")
+    clue_id: Optional[int] = Field(default=None, description="ID cua clue gan voi cell nay")
+    is_start: bool = Field(default=False, description="Co phai o bat dau cua mot tu khong")
+
+    @field_validator("letter", mode="after")
+    @classmethod
+    def validate_letter_uppercase(cls, v: str) -> str:
+        """Dam bao chu cai la uppercase va chi la ky tu chu cai."""
+        if not v.isalpha():
+            raise ValueError("Letter phai la ky tu chu cai")
+        return v.upper()
+
+
+class CrosswordClue(BaseModel):
+    """Mot goi y (clue) trong Crossword."""
+    id: int = Field(..., ge=1, description="ID duy nhat cua clue")
+    direction: str = Field(..., description="Huong cua tu: ACROSS hoac DOWN")
+    number: int = Field(..., ge=1, description="So hieu hien thi tren luoi")
+    clue: str = Field(..., min_length=5, description="Noi dung goi y")
+    answer: str = Field(..., min_length=2, description="Dap an (tu can dien)")
+    start_row: int = Field(..., ge=0, description="Vi tri hang bat dau")
+    start_col: int = Field(..., ge=0, description="Vi tri cot bat dau")
+
+    @field_validator("direction", mode="after")
+    @classmethod
+    def validate_direction(cls, v: str) -> str:
+        """Chi chap nhan ACROSS hoac DOWN."""
+        v_upper = v.upper()
+        if v_upper not in ["ACROSS", "DOWN"]:
+            raise ValueError("Direction phai la ACROSS hoac DOWN")
+        return v_upper
+
+    @field_validator("answer", mode="after")
+    @classmethod
+    def validate_answer(cls, v: str) -> str:
+        """Dam bao answer chi chua chu cai va uppercase."""
+        if not v.replace(" ", "").isalpha():
+            raise ValueError("Answer chi duoc chua chu cai")
+        return v.upper().replace(" ", "")
+
+
+class AICrosswordResponse(BaseModel):
+    """Response cho Crossword Game - tuong thich voi AiGameResponse.java."""
+    title: str = Field(..., min_length=1, description="Tieu de Crossword")
+    artifactType: str = Field(default="CROSSWORD", description="Loai artifact")
+    contentJson: str = Field(..., description="Chuoi JSON stringify cua grid + clues")
+
+    @property
+    def parsed_content(self) -> dict:
+        """Parse contentJson thanh dict."""
+        return json.loads(self.contentJson)
+
+    def model_post_init(self, _) -> None:
+        """Validate cau truc contentJson khi khoi tao."""
+        try:
+            content = self.parsed_content
+            if "size" not in content or "grid" not in content or "clues" not in content:
+                raise ValueError("contentJson phai chua size, grid, va clues")
+            
+            # Validate grid cells
+            grid_data = content["grid"]
+            if not isinstance(grid_data, list):
+                raise ValueError("grid phai la list")
+            
+            # Validate clues
+            clues_data = content["clues"]
+            if not isinstance(clues_data, list) or len(clues_data) < 2:
+                raise ValueError("clues phai la list va co it nhat 2 clue")
+            
+            logger.info("AICrosswordResponse validated: size=%d, grid_cells=%d, clues=%d",
+                       content["size"], len(grid_data), len(clues_data))
+        except json.JSONDecodeError as e:
+            raise ValueError(f"contentJson khong phai JSON hop le: {e}")
+        except Exception as e:
+            raise ValueError(f"Loi validate contentJson: {e}")

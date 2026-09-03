@@ -112,6 +112,9 @@ public class GameArtifactServiceImpl implements GameArtifactService {
         if ("MATCHING_PAIR".equals(artifactType)) {
             pythonEndpoint = "http://localhost:8000/api/ai/generate/matching";
             log.info("Routing to Matching Game endpoint: {}", pythonEndpoint);
+        } else if ("CROSSWORD".equals(artifactType)) {
+            pythonEndpoint = "http://localhost:8000/api/ai/generate/crossword";
+            log.info("Routing to Crossword Game endpoint: {}", pythonEndpoint);
         } else {
             pythonEndpoint = pythonApiUrl; // Default: Speed Quiz
             log.info("Routing to Speed Quiz endpoint: {}", pythonEndpoint);
@@ -128,11 +131,28 @@ public class GameArtifactServiceImpl implements GameArtifactService {
 
         org.springframework.http.client.MultipartBodyBuilder builder = new org.springframework.http.client.MultipartBodyBuilder();
         builder.part("file", resource);
-        builder.part("num_questions", numQuestions);
-        builder.part("time_per_question", timePerQuestion);
-        builder.part("difficulty", difficulty);
-        builder.part("language", language);
-        builder.part("focus_area", focusArea);
+        
+        // Route parameters dua tren artifactType
+        if ("MATCHING_PAIR".equals(artifactType)) {
+            builder.part("num_pairs", numQuestions); // numQuestions duoc dung cho num_pairs
+            builder.part("difficulty", difficulty);
+            builder.part("language", language);
+            builder.part("focus_area", focusArea);
+        } else if ("CROSSWORD".equals(artifactType)) {
+            // grid_size duoc tinh tu numQuestions: 5-8 -> 10, 9-11 -> 12, 12+ -> 15
+            int gridSize = numQuestions <= 8 ? 10 : (numQuestions <= 11 ? 12 : 15);
+            builder.part("grid_size", gridSize);
+            builder.part("difficulty", difficulty);
+            builder.part("language", language);
+            builder.part("focus_area", focusArea);
+        } else {
+            // Speed Quiz
+            builder.part("num_questions", numQuestions);
+            builder.part("time_per_question", timePerQuestion);
+            builder.part("difficulty", difficulty);
+            builder.part("language", language);
+            builder.part("focus_area", focusArea);
+        }
 
         try {
             return webClient.post()
