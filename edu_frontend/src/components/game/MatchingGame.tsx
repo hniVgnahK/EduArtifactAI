@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiService } from '../../services/api';
+import { websocketService } from '../../services/websocket';
 import type { MatchingPair, Leaderboard } from '../../types';
 import LeaderboardComponent from './Leaderboard';
 
@@ -62,7 +63,30 @@ export default function MatchingGame({
   // Load pairs from backend
   useEffect(() => {
     loadPairs();
-  }, [roomCode]);
+    
+    // Setup WebSocket listeners for real-time events
+    const handleGameEnded = () => {
+      console.log('[MatchingGame] Game ended event received');
+      setIsGameOver(true);
+      fetchLeaderboard();
+    };
+
+    const handleScoreUpdate = (data: any) => {
+      console.log('[MatchingGame] Score update event received:', data);
+      // Optionally refresh leaderboard if game is over
+      if (isGameOver) {
+        fetchLeaderboard();
+      }
+    };
+
+    websocketService.on('game_ended', handleGameEnded);
+    websocketService.on('score_update', handleScoreUpdate);
+
+    return () => {
+      websocketService.off('game_ended', handleGameEnded);
+      websocketService.off('score_update', handleScoreUpdate);
+    };
+  }, [roomCode, isGameOver]);
 
   // Timer countdown
   useEffect(() => {

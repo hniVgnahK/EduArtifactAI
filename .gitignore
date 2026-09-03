@@ -1,0 +1,36 @@
+# Environment variables
+.env
+*.env.local
+.env.production
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Build artifacts
+target/
+dist/
+build/
+node_modules/
+*.jar
+*.war
+
+# Uploads (local dev)
+uploads/
+temp/
+
+# Database
+*.db
+*.sqlite

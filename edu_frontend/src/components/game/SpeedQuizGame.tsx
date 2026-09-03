@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiService } from '../../services/api';
+import { websocketService } from '../../services/websocket';
 import type { SpeedQuizQuestion, SpeedQuizGame, Leaderboard } from '../../types';
 import Timer from './Timer';
 import QuestionCard from './QuestionCard';
@@ -48,12 +49,33 @@ export default function SpeedQuizGame({
   // Load cau hoi tu backend
   useEffect(() => {
     loadQuestions();
+    
+    // Setup WebSocket listeners for real-time events
+    const handleGameEnded = () => {
+      console.log('[SpeedQuiz] Game ended event received');
+      setIsGameOver(true);
+      fetchLeaderboard();
+    };
+
+    const handleScoreUpdate = (data: any) => {
+      console.log('[SpeedQuiz] Score update event received:', data);
+      // Optionally refresh leaderboard if game is over
+      if (isGameOver) {
+        fetchLeaderboard();
+      }
+    };
+
+    websocketService.on('game_ended', handleGameEnded);
+    websocketService.on('score_update', handleScoreUpdate);
+
     return () => {
       if (advanceTimeoutRef.current !== null) {
         clearTimeout(advanceTimeoutRef.current);
       }
+      websocketService.off('game_ended', handleGameEnded);
+      websocketService.off('score_update', handleScoreUpdate);
     };
-  }, [roomCode]);
+  }, [roomCode, isGameOver, fetchLeaderboard]);
 
   const loadQuestions = async () => {
     try {

@@ -1,13 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api';
+import { websocketService } from '../../services/websocket';
 import { useAuth } from '../../context/AuthContext';
 import type { GameRoom, JoinRoomRequest, JoinRoomResponse } from '../../types';
 
 const PARTICIPANT_STORAGE_KEY = (roomCode: string) =>
   `eduartifact_participant_${roomCode}`;
-
-const POLL_INTERVAL_MS = 3000;
 
 interface StoredParticipant {
   participantId: string;
@@ -26,7 +25,6 @@ export default function GameLobbyPage() {
   const [error, setError] = useState('');
   const [isStarting, setIsStarting] = useState(false);
   const [isEnding, setIsEnding] = useState(false);
-  const pollIntervalRef = useRef<number | null>(null);
 
   // Khoi tao: load room + kiem tra participant da luu
   useEffect(() => {
@@ -34,9 +32,8 @@ export default function GameLobbyPage() {
     init();
 
     return () => {
-      if (pollIntervalRef.current !== null) {
-        clearInterval(pollIntervalRef.current);
-      }
+      // Cleanup: disconnect WebSocket when leaving page
+      websocketService.disconnect();
     };
   }, [code]);
 
@@ -72,34 +69,44 @@ export default function GameLobbyPage() {
     }
   };
 
-  // Polling trang thai phong khi da join
+  // Polling trang thai phong khi da join -> REPLACED BY WEBSOCKET
   useEffect(() => {
     if (!joinResponse || !code) return;
 
-    pollIntervalRef.current = window.setInterval(async () => {
-      try {
-        const response = await apiService.getRoomByCode(code);
-        if (response.data.status === 'PLAYING') {
-          if (pollIntervalRef.current !== null) {
-            clearInterval(pollIntervalRef.current);
-          }
-          navigate(`/game/${code}/play`);
-        } else if (response.data.status === 'FINISHED') {
-          if (pollIntervalRef.current !== null) {
-            clearInterval(pollIntervalRef.current);
-          }
-          setError('Game da ket thuc.');
-          clearStoredParticipant(code);
-        }
-      } catch (err) {
-        console.error('Loi khi poll phong:', err);
-      }
-    }, POLL_INTERVAL_MS);
+    // Connect to WebSocket for real-time updates
+    websocketService.connect(code);
 
-    return () => {
-      if (pollIntervalRef.current !== null) {
-        clearInterval(pollIntervalRef.current);
+    // Handle game started event
+    const handleGameStarted = () => {
+      console.log('[GameLobby] Game started, navigating to play page');
+      navigate(`/game/${code}/play`);
+    };
+
+    // Handle game ended event
+    const handleGameEnded = () => {
+      console.log('[GameLobby] Game ended');
+      setError('Game da ket thuc.');
+      clearStoredParticipant(code);
+    };
+
+    // Handle participant joined event
+    const handleParticipantJoined = (data: any) => {
+      console.log('[GameLobby] Participant joined:', data);
+      if (data.participantCount !== undefined) {
+        setRoom((prev) => prev ? { ...prev, participantCount: data.participantCount } : prev);
       }
+    };
+
+    // Register event handlers
+    websocketService.on('game_started', handleGameStarted);
+    websocketService.on('game_ended', handleGameEnded);
+    websocketService.on('participant_joined', handleParticipantJoined);
+
+    // Cleanup
+    return () => {
+      websocketService.off('game_started', handleGameStarted);
+      websocketService.off('game_ended', handleGameEnded);
+      websocketService.off('participant_joined', handleParticipantJoined);
     };
   }, [joinResponse, code, navigate]);
 
