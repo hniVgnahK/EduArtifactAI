@@ -53,7 +53,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Action Cards */}
-        <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+        <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto mb-8">
           {/* Create Game Card */}
           <div className="bg-white rounded-xl shadow-lg p-8 hover:shadow-xl transition">
             <div className="w-16 h-16 bg-primary-100 rounded-xl flex items-center justify-center mb-6">
@@ -100,6 +100,44 @@ export default function DashboardPage() {
                 Join Game
               </button>
             </form>
+          </div>
+        </div>
+
+        {/* Quick Links */}
+        <div className="max-w-4xl mx-auto">
+          <div className="bg-white rounded-xl shadow-lg p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Quick Links</h3>
+            <div className="grid md:grid-cols-2 gap-4">
+              <button
+                onClick={() => navigate('/artifacts')}
+                className="p-4 text-left border border-gray-200 rounded-lg hover:border-primary-500 hover:shadow transition"
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-5 h-5 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                  </svg>
+                  <div>
+                    <div className="font-medium text-gray-900">My Artifacts</div>
+                    <div className="text-sm text-gray-500">Manage your game templates</div>
+                  </div>
+                </div>
+              </button>
+              
+              <button
+                onClick={() => navigate('/analytics')}
+                className="p-4 text-left border border-gray-200 rounded-lg hover:border-primary-500 hover:shadow transition"
+              >
+                <div className="flex items-center gap-3">
+                  <svg className="w-5 h-5 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                  <div>
+                    <div className="font-medium text-gray-900">Analytics</div>
+                    <div className="text-sm text-gray-500">View game statistics</div>
+                  </div>
+                </div>
+              </button>
+            </div>
           </div>
         </div>
 

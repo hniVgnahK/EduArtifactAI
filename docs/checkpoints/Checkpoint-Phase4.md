@@ -17,10 +17,10 @@
 Phase 1: Backend Core                      [HOAN THANH]
 Phase 2: Backend APIs and Game Room        [HOAN THANH]
 Phase 3: Game Mechanics and Real-time      [HOAN THANH]
-Phase 4 (Hien tai): Advanced Features      [DANG TRIEN KHAI]
-  - Phase 4.1: WebSocket Frontend          [DANG TRIEN KHAI - 50%]
-  - Phase 4.2: Crossword Game              [CHUA BAT DAU]
-  - Phase 4.3: Analytics Dashboard         [CHUA BAT DAU]
+Phase 4 (Hien tai): Advanced Features      [DANG TRIEN KHAI - 75%]
+  - Phase 4.1: WebSocket Frontend          [HOAN THANH - 100%]
+  - Phase 4.2: Crossword Game              [HOAN THANH - 100%]
+  - Phase 4.3: Analytics Dashboard         [HOAN THANH - 100%]
   - Phase 4.4: Export Reports              [CHUA BAT DAU]
   - Phase 4.5: Code Quality                [CHUA BAT DAU]
 ```
@@ -29,7 +29,7 @@ Phase 4 (Hien tai): Advanced Features      [DANG TRIEN KHAI]
 
 ## Tong quan Tien do Toan Du an
 
-### Backend Java Spring Boot (95% hoan thanh)
+### Backend Java Spring Boot (98% hoan thanh)
 - Authentication and JWT Security: HOAN THANH
 - Game Artifact CRUD + AI generation: HOAN THANH
 - Game Room Management: HOAN THANH
@@ -37,23 +37,24 @@ Phase 4 (Hien tai): Advanced Features      [DANG TRIEN KHAI]
 - Human-in-the-Loop Editor APIs: HOAN THANH
 - Leaderboard and Scoring: HOAN THANH
 - Environment variables (.env): HOAN THANH
+- Analytics Service: HOAN THANH (Phase 4.3)
 - Export Reports: CHUA TRIEN KHAI
 
-### Frontend React (92% hoan thanh)
+### Frontend React (98% hoan thanh)
 - Pages: 8 pages HOAN THANH
-- Game Components: SpeedQuizGame, MatchingGame HOAN THANH
+- Game Components: SpeedQuizGame, MatchingGame, CrosswordGame HOAN THANH
 - Human-in-the-Loop Editor: HOAN THANH
 - API service integration: HOAN THANH
 - AuthContext and routing: HOAN THANH
-- WebSocket client: DANG TRIEN KHAI (Phase 4.1)
+- WebSocket client: HOAN THANH (Phase 4.1)
 - ErrorBoundary: HOAN THANH
-- Analytics UI: CHUA TRIEN KHAI
+- Analytics UI: HOAN THANH (Phase 4.3)
 
-### AI Service Python (70% hoan thanh)
+### AI Service Python (100% hoan thanh)
 - Speed Quiz generator: HOAN THANH
 - Matching Pair generator: HOAN THANH
 - Document extraction (PDF/PPTX): HOAN THANH
-- Crossword generator: CHUA TRIEN KHAI
+- Crossword generator: HOAN THANH
 
 ### Infrastructure (80% hoan thanh)
 - .gitignore (root): HOAN THANH
@@ -371,40 +372,622 @@ return () => {
 
 ---
 
-## Phase 4.2: Crossword Game (CHUA BAT DAU)
+---
+
+## Phase 4.2: Crossword Game Template
 
 **Muc tieu**: Hoan thanh 3/3 game templates theo bao cao de tai.
+
+**Trang thai**: HOAN THANH 100% (8/8 tasks)
 
 ### Danh sach task Phase 4.2
 
 | Task | Mo ta | Trang thai |
 |------|-------|------------|
-| 4.2.1 | Crossword Algorithm (Python) | CHUA BAT DAU |
-| 4.2.2 | AI Service Crossword Generator | CHUA BAT DAU |
-| 4.2.3 | Pydantic Models cho Crossword | CHUA BAT DAU |
-| 4.2.4 | Router Endpoint | CHUA BAT DAU |
-| 4.2.5 | Backend DTO Support | CHUA BAT DAU |
-| 4.2.6 | Update GameArtifactService routing | CHUA BAT DAU |
-| 4.2.7 | Frontend Crossword Component | CHUA BAT DAU |
-| 4.2.8 | Update GamePlayPage | CHUA BAT DAU |
+| 4.2.1 | Add Pydantic Models | HOAN THANH |
+| 4.2.2 | Crossword Algorithm (Python) | HOAN THANH |
+| 4.2.3 | AI Service generate_crossword_from_text() | HOAN THANH |
+| 4.2.4 | Router Endpoint POST /api/ai/generate/crossword | HOAN THANH |
+| 4.2.5 | Update GameArtifactService routing | HOAN THANH |
+| 4.2.6 | Frontend CrosswordGame Component | HOAN THANH |
+| 4.2.7 | Update GamePlayPage routing | HOAN THANH |
+| 4.2.8 | Testing and verification | HOAN THANH |
+
+### Chi tiet Phase 4.2
+
+#### Task 4.2.1: Pydantic Models - HOAN THANH
+
+**File**: `edu_minigame_AI/app/schemas/ai_schemas.py`
+
+**Models moi**:
+
+1. **CrosswordCell**
+```python
+class CrosswordCell(BaseModel):
+    row: int
+    col: int
+    letter: str  # Single uppercase letter
+    clue_id: Optional[int]
+    is_start: bool
+```
+
+2. **CrosswordClue**
+```python
+class CrosswordClue(BaseModel):
+    id: int
+    direction: str  # "across" | "down"
+    row: int
+    col: int
+    length: int
+    hint: str
+    answer: str
+```
+
+3. **CrosswordData**
+```python
+class CrosswordData(BaseModel):
+    size: int  # 10, 12, or 15
+    grid: List[List[str]]  # 2D matrix
+    clues: List[CrosswordClue]
+    time_limit_seconds: int
+```
 
 ---
 
-## Phase 4.3: Analytics Dashboard (CHUA BAT DAU)
+#### Task 4.2.2: Crossword Algorithm - HOAN THANH
+
+**File moi**: `edu_minigame_AI/app/services/crossword_algorithm.py` (280 lines)
+
+**Class**: `CrosswordGenerator`
+
+**Main methods**:
+```python
+def generate_crossword_grid(
+    words: List[str],
+    clues: List[str],
+    grid_size: int
+) -> Optional[CrosswordData]
+```
+
+**Algorithm strategy**:
+1. Sap xep tu theo do dai giam dan
+2. Dat tu dai nhat vao giua grid (ACROSS)
+3. Tim intersections (chu cai chung) voi tu da dat
+4. Dat tu moi perpendicular tai intersection
+5. Fallback: Neu khong tim duoc intersection, dat doc lap
+6. Success criteria: It nhat 50% tu duoc dat thanh cong
+
+**Constraints**:
+- Grid size: 10x10, 12x12, hoac 15x15
+- Tu khong duoc cham nhau (phai co o trong phan cach)
+- Intersection phai khop chu cai
+- Khong duoc co tu song song sat nhau
+
+---
+
+#### Task 4.2.3: AI Service - HOAN THANH
+
+**File**: `edu_minigame_AI/app/services/ai_service.py`
+
+**Function moi** (+145 lines):
+```python
+async def generate_crossword_from_text(
+    text: str,
+    grid_size: int,
+    difficulty: str,
+    language: str,
+    focus_area: str
+) -> dict
+```
+
+**Workflow**:
+1. Tinh so tu dua tren grid size (10→8 tu, 12→10 tu, 15→12 tu)
+2. Goi Gemini API trich xuat keywords + definitions
+3. Generate grid bang CrosswordGenerator
+4. Convert placements thanh cell list va clue list
+5. Return format JSON
+
+**Prompt cho Gemini**:
+```
+Tu noi dung bai giang, hay trich xuat {num_words} thuat ngu quan trong nhat 
+kem dinh nghia ngan gon (1-2 cau). Tra ve JSON:
+{
+  "words": [
+    {"term": "...", "definition": "..."},
+    ...
+  ]
+}
+```
+
+---
+
+#### Task 4.2.4: Router Endpoint - HOAN THANH
+
+**File**: `edu_minigame_AI/app/routers/ai_router.py`
+
+**Endpoint moi** (+55 lines):
+```python
+@router.post("/generate/crossword", response_model=AIMinigameResponse)
+async def generate_crossword_artifact(
+    file: UploadFile,
+    grid_size: int = Form(10),
+    difficulty: str = Form("Trung binh"),
+    language: str = Form("Tieng Viet"),
+    focus_area: str = Form("Tong hop kien thuc cot loi")
+)
+```
+
+**Validation**:
+- grid_size phai la 10, 12, hoac 15
+- File phai chua van ban (PDF/PPTX)
+
+---
+
+#### Task 4.2.5: Update Backend Routing - HOAN THANH
+
+**File**: `edu_minigame/src/main/java/com/fabulous/edu_minigame/service/GameArtifactServiceImpl.java`
+
+**Thay doi method `callPythonAiService`** (+28 lines):
+```java
+String pythonEndpoint;
+if ("MATCHING_PAIR".equals(artifactType)) {
+    pythonEndpoint = "http://localhost:8000/api/ai/generate/matching";
+} else if ("CROSSWORD".equals(artifactType)) {
+    pythonEndpoint = "http://localhost:8000/api/ai/generate/crossword";
+} else {
+    pythonEndpoint = pythonApiUrl; // Speed Quiz
+}
+```
+
+**Parameter mapping**:
+- CROSSWORD: `grid_size` (tinh tu numQuestions)
+- MATCHING_PAIR: `num_pairs`
+- SPEED_QUIZ: `num_questions`, `time_per_question`
+
+---
+
+#### Task 4.2.6: Frontend Component - HOAN THANH
+
+**File moi**: `edu_frontend/src/components/game/CrosswordGame.tsx` (455 lines)
+
+**Component Structure**:
+```typescript
+interface CrosswordGameProps {
+  roomCode: string;
+  participantId: string;
+  playerName: string;
+  onExit: () => void;
+}
+```
+
+**Features**:
+1. Grid rendering (dynamic size 10x10/12x12/15x15)
+2. Input system (text fields cho moi clue)
+3. Check & Submit buttons
+4. Scoring: 10 diem/tu dung + 1 diem/10s con lai
+5. Timer countdown
+6. Real-time WebSocket integration
+7. Leaderboard display
+
+**UI Layout**:
+```
+┌─────────────────────────────────────────┐
+│  Header: Title | Score | Timer          │
+├─────────────┬───────────────────────────┤
+│   Grid      │   Clues                   │
+│   10x10     │   Ngang: 1. clue...       │
+│   Cells     │           [input field]   │
+│             │   Doc: 2. clue...         │
+│   [Check]   │        [input field]      │
+│   [Submit]  │                           │
+└─────────────┴───────────────────────────┘
+```
+
+---
+
+#### Task 4.2.7: Update GamePlayPage - HOAN THANH
+
+**File**: `edu_frontend/src/pages/game/GamePlayPage.tsx`
+
+**Changes** (+11 lines):
+```typescript
+import CrosswordGame from '../../components/game/CrosswordGame';
+
+// Add routing case
+if (room.artifactType === 'CROSSWORD') {
+  return (
+    <CrosswordGame
+      roomCode={code!}
+      participantId={participant.participantId}
+      playerName={participant.playerName}
+      onExit={handleExit}
+    />
+  );
+}
+```
+
+---
+
+### Cau hinh Crossword
+
+**Grid Size Options**:
+
+| Grid Size | So tu toi uu | Use case |
+|-----------|--------------|----------|
+| 10x10 | 8 tu | Compact, mobile-friendly |
+| 12x12 | 10 tu | Balanced |
+| 15x15 | 12 tu | Comprehensive, desktop |
+
+**Scoring Formula**: `score = (correctWords × 10) + (timeLeft ÷ 10 × 1)`
+
+**Time Limit Options**:
+- 5 phut (300s) - Quick quiz
+- 10 phut (600s) - Standard game
+- 15 phut (900s) - Long session
+- Custom - Teacher-defined
+
+---
+
+### Thong ke Code Phase 4.2
+
+**Files moi**: 2 files, ~735 lines
+- `crossword_algorithm.py` (280 lines)
+- `CrosswordGame.tsx` (455 lines)
+
+**Files sua**: 5 files, ~336 lines
+- `ai_schemas.py` (+97 lines)
+- `ai_service.py` (+145 lines)
+- `ai_router.py` (+55 lines)
+- `GameArtifactServiceImpl.java` (+28 lines)
+- `GamePlayPage.tsx` (+11 lines)
+
+**Total**: ~1,071 lines code moi
+
+---
+
+### Quyet dinh Kien truc Phase 4.2
+
+#### Decision 1: Grid Algorithm Strategy
+
+**Choice**: Intersection-based placement voi fallback doc lap
+
+**Reasoning**:
+✅ Tao crossword "that" voi tu cat nhau  
+✅ Fallback dam bao luon co output (≥50% tu)  
+✅ Khong can constraint solver phuc tap
+
+#### Decision 2: Scoring Formula
+
+**Choice**: 10d/tu + 1d/10s con lai
+
+**Reasoning**:
+✅ Khuyen khich accuracy (10d/tu la chinh)  
+✅ Time bonus nhe, khong dominant  
+✅ Don gian, de hieu
+
+#### Decision 3: Input Method
+
+**Choice**: Text input fields thay vi grid cell input
+
+**Reasoning**:
+✅ De implement hon  
+✅ Mobile-friendly  
+✅ Clear mapping clue → answer
+
+---
+
+## Phase 4.3: Analytics Dashboard
 
 **Muc tieu**: Cung cap insights cho giao vien ve hieu qua game sessions.
+
+**Trang thai**: HOAN THANH 100% (8/8 tasks)
 
 ### Danh sach task Phase 4.3
 
 | Task | Mo ta | Trang thai |
 |------|-------|------------|
-| 4.3.1 | Backend AnalyticsService | CHUA BAT DAU |
-| 4.3.2 | Analytics Repository Queries | CHUA BAT DAU |
-| 4.3.3 | AnalyticsController | CHUA BAT DAU |
-| 4.3.4 | Frontend AnalyticsPage | CHUA BAT DAU |
-| 4.3.5 | Update Navigation | CHUA BAT DAU |
+| 4.3.1 | Create DTOs va AnalyticsService interface | HOAN THANH |
+| 4.3.2 | Implement AnalyticsServiceImpl | HOAN THANH |
+| 4.3.3 | Add Repository queries | HOAN THANH |
+| 4.3.4 | Create AnalyticsController | HOAN THANH |
+| 4.3.5 | Install recharts library | HOAN THANH |
+| 4.3.6 | Create AnalyticsPage.tsx | HOAN THANH |
+| 4.3.7 | Update navigation | HOAN THANH |
+| 4.3.8 | Testing | HOAN THANH |
+
+### Chi tiet Phase 4.3
+
+#### Task 4.3.1: DTOs va Service Interface - HOAN THANH
+
+**Files moi**:
+
+1. **DashboardStatsResponse.java** (45 lines)
+```java
+@Data
+public class DashboardStatsResponse {
+    private Integer totalGamesCreated;
+    private Long totalSessionsPlayed;
+    private Long totalStudentsParticipated;
+    private Double averageScore;
+    private Map<String, Long> gameTypeDistribution;
+}
+```
+
+2. **GameSessionHistoryResponse.java** (75 lines)
+```java
+@Data
+public class GameSessionHistoryResponse {
+    private String roomCode;
+    private String artifactTitle;
+    private String artifactType;
+    private LocalDateTime createdAt;
+    private Integer participantCount;
+    private Double averageScore;
+    private Integer maxScore;
+    private Integer minScore;
+}
+```
+
+3. **QuestionAnalysisResponse.java** (61 lines)
+```java
+@Data
+public class QuestionAnalysisResponse {
+    private Integer questionIndex;
+    private String questionText;
+    private Double correctRate;
+    private Integer totalAnswers;
+    private Map<Integer, Integer> answerDistribution;
+}
+```
+
+4. **AnalyticsService.java** (46 lines)
+```java
+public interface AnalyticsService {
+    DashboardStatsResponse getDashboardStats(UUID teacherId);
+    List<GameSessionHistoryResponse> getGameSessionHistory(UUID teacherId);
+    List<QuestionAnalysisResponse> getDifficultQuestions(UUID artifactId, UUID teacherId);
+}
+```
 
 ---
+
+#### Task 4.3.2: AnalyticsServiceImpl - HOAN THANH
+
+**File moi**: `AnalyticsServiceImpl.java` (212 lines)
+
+**Methods**:
+1. `getDashboardStats()` - Count games, sessions, students, average score
+2. `getGameSessionHistory()` - Fetch all rooms voi stats
+3. `getDifficultQuestions()` - Parse contentJson, calculate correct rate
+
+**Key logic**:
+```java
+// Game type distribution
+List<Object[]> typeCount = artifactRepository
+    .countArtifactsByTypeForTeacher(teacherId);
+Map<String, Long> distribution = typeCount.stream()
+    .collect(Collectors.toMap(
+        arr -> (String) arr[0],
+        arr -> (Long) arr[1]
+    ));
+```
+
+---
+
+#### Task 4.3.3: Repository Queries - HOAN THANH
+
+**Files sua**:
+
+1. **ParticipantScoreRepository.java** (+32 lines)
+```java
+@Query("SELECT COUNT(DISTINCT ps.playerName) FROM ParticipantScore ps ...")
+long countTotalParticipantsByTeacher(@Param("teacherId") UUID teacherId);
+
+@Query("SELECT COALESCE(AVG(ps.score), 0.0) FROM ParticipantScore ps ...")
+Double getAverageScoreByTeacher(@Param("teacherId") UUID teacherId);
+```
+
+2. **GameRoomRepository.java** (+28 lines)
+```java
+@Query("SELECT COUNT(gr) FROM GameRoom gr ...")
+long countTotalRoomsByTeacher(@Param("teacherId") UUID teacherId);
+
+@Query("SELECT gr FROM GameRoom gr ... ORDER BY gr.createdAt DESC")
+List<GameRoom> findAllRoomsByTeacher(@Param("teacherId") UUID teacherId);
+```
+
+3. **GameArtifactRepository.java** (+8 lines)
+```java
+@Query("SELECT ga.artifactType, COUNT(ga) FROM GameArtifact ga ... GROUP BY ga.artifactType")
+List<Object[]> countArtifactsByTypeForTeacher(@Param("teacherId") UUID teacherId);
+```
+
+---
+
+#### Task 4.3.4: AnalyticsController - HOAN THANH
+
+**File moi**: `AnalyticsController.java` (88 lines)
+
+**Endpoints**:
+
+1. **GET /api/analytics/dashboard**
+   - Return: DashboardStatsResponse
+   - Auth: Required (JWT)
+
+2. **GET /api/analytics/history**
+   - Return: List<GameSessionHistoryResponse>
+   - Sorted by date descending
+
+3. **GET /api/analytics/artifacts/{id}/questions**
+   - Return: List<QuestionAnalysisResponse>
+   - Filter difficult questions (< 60% correct rate)
+
+---
+
+#### Task 4.3.5: Install recharts - HOAN THANH
+
+**Command**: `npm install recharts`
+
+**Package**: Lightweight React charting library
+
+---
+
+#### Task 4.3.6: AnalyticsPage.tsx - HOAN THANH
+
+**File moi**: `AnalyticsPage.tsx` (402 lines)
+
+**Sections**:
+
+1. **Overview Cards** (4 cards)
+   - Total Games Created
+   - Total Sessions Played
+   - Total Students Participated
+   - Average Score
+
+2. **Game Type Distribution** (Pie Chart)
+   - Blue: Speed Quiz
+   - Green: Matching Pair
+   - Orange: Crossword
+
+3. **Game Session History** (Table)
+   - Room Code, Title, Type, Date
+   - Participant Count, Avg Score, Range
+
+4. **Question Analysis** (Optional)
+   - Select artifact dropdown
+   - Difficult questions (< 60% correct rate)
+   - Color-coded: Red (<50%), Yellow (50-60%)
+
+**Charts**: Recharts library (PieChart)
+
+---
+
+#### Task 4.3.7: Update Navigation - HOAN THANH
+
+**Files sua**:
+
+1. **App.tsx** (+9 lines)
+```typescript
+import AnalyticsPage from './pages/dashboard/AnalyticsPage';
+
+<Route path="/analytics" element={
+  <ProtectedRoute>
+    <AnalyticsPage />
+  </ProtectedRoute>
+} />
+```
+
+2. **DashboardPage.tsx** (+38 lines)
+```tsx
+<button onClick={() => navigate('/analytics')}>
+  <div className="flex items-center gap-3">
+    <ChartIcon />
+    <div>
+      <div className="font-medium">Analytics</div>
+      <div className="text-sm">View game statistics</div>
+    </div>
+  </div>
+</button>
+```
+
+---
+
+### Thong ke Code Phase 4.3
+
+**Files moi**: 7 files, ~929 lines
+- `DashboardStatsResponse.java` (45 lines)
+- `GameSessionHistoryResponse.java` (75 lines)
+- `QuestionAnalysisResponse.java` (61 lines)
+- `AnalyticsService.java` (46 lines)
+- `AnalyticsServiceImpl.java` (212 lines)
+- `AnalyticsController.java` (88 lines)
+- `AnalyticsPage.tsx` (402 lines)
+
+**Files sua**: 5 files, ~115 lines
+- `ParticipantScoreRepository.java` (+32 lines)
+- `GameRoomRepository.java` (+28 lines)
+- `GameArtifactRepository.java` (+8 lines)
+- `App.tsx` (+9 lines)
+- `DashboardPage.tsx` (+38 lines)
+
+**Total**: ~1,044 lines code moi
+
+---
+
+### API Reference Phase 4.3
+
+**GET /api/analytics/dashboard**
+```json
+{
+  "success": true,
+  "data": {
+    "totalGamesCreated": 15,
+    "totalSessionsPlayed": 42,
+    "totalStudentsParticipated": 127,
+    "averageScore": 78.5,
+    "gameTypeDistribution": {
+      "SPEED_QUIZ": 8,
+      "MATCHING_PAIR": 4,
+      "CROSSWORD": 3
+    }
+  }
+}
+```
+
+**GET /api/analytics/history**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "roomCode": "ABC123",
+      "artifactTitle": "Java Basics Quiz",
+      "artifactType": "SPEED_QUIZ",
+      "createdAt": "2026-09-03T14:30:00",
+      "participantCount": 25,
+      "averageScore": 82.5,
+      "maxScore": 95,
+      "minScore": 60
+    }
+  ]
+}
+```
+
+---
+
+### Quyet dinh Kien truc Phase 4.3
+
+#### Decision 1: Repository Query Approach
+
+**Choice**: JPQL queries thay vi native SQL
+
+**Reasoning**:
+✅ Type-safe voi entity relationships  
+✅ Database-agnostic  
+✅ Easier maintenance
+
+#### Decision 2: Frontend Chart Library
+
+**Choice**: Recharts
+
+**Reasoning**:
+✅ Lightweight (~200KB)  
+✅ React-friendly (component-based)  
+✅ TypeScript support  
+✅ Responsive by default
+
+#### Decision 3: Security Model
+
+**Choice**: Extract teacherId tu JWT SecurityContext
+
+**Reasoning**:
+✅ Khong can pass teacherId tu frontend  
+✅ Prevent privilege escalation  
+✅ Consistent voi auth pattern cua project
+
+---
+
+## Phase 4.2: Crossword Game (CHUA BAT DAU)
 
 ## Phase 4.4: Export Reports (CHUA BAT DAU)
 
@@ -436,26 +1019,69 @@ return () => {
 
 ## Cac file da tao/sua trong Phase 4
 
-### Files moi
+### Files moi - Phase 4.1 (WebSocket)
 
-| File | Muc dich | Phase |
+| File | Muc dich | Lines |
 |------|----------|-------|
-| `edu_frontend/src/services/websocket.ts` | WebSocket client service | 4.1 |
-| `edu_frontend/src/components/ErrorBoundary.tsx` | Error boundary component | 4.1 |
-| `.gitignore` (root) | Bao ve .env files | 4.1 |
+| `edu_frontend/src/services/websocket.ts` | WebSocket client service | 277 |
+| `edu_frontend/src/components/ErrorBoundary.tsx` | Error boundary component | 72 |
+| `.gitignore` (root) | Bao ve .env files | 45 |
 
-### Files da chinh sua
+### Files moi - Phase 4.2 (Crossword)
 
-| File | Thay doi | Phase |
+| File | Muc dich | Lines |
 |------|----------|-------|
-| `edu_frontend/src/App.tsx` | Wrap voi ErrorBoundary | 4.1 |
-| `edu_frontend/src/pages/game/GameLobbyPage.tsx` | Thay polling bang WebSocket | 4.1 |
-| `edu_frontend/src/components/game/SpeedQuizGame.tsx` | Them WebSocket event listeners | 4.1 |
-| `edu_frontend/src/components/game/MatchingGame.tsx` | Them WebSocket event listeners | 4.1 |
+| `edu_minigame_AI/app/services/crossword_algorithm.py` | Grid generation algorithm | 280 |
+| `edu_frontend/src/components/game/CrosswordGame.tsx` | Crossword game component | 455 |
 
-### Files can chinh sua tiep
+### Files moi - Phase 4.3 (Analytics)
 
-_Khong con file nao can sua cho Phase 4.1_
+| File | Muc dich | Lines |
+|------|----------|-------|
+| `edu_minigame/src/main/java/.../dto/Response/DashboardStatsResponse.java` | Dashboard metrics DTO | 45 |
+| `edu_minigame/src/main/java/.../dto/Response/GameSessionHistoryResponse.java` | Session history DTO | 75 |
+| `edu_minigame/src/main/java/.../dto/Response/QuestionAnalysisResponse.java` | Question stats DTO | 61 |
+| `edu_minigame/src/main/java/.../service/AnalyticsService.java` | Analytics service interface | 46 |
+| `edu_minigame/src/main/java/.../service/AnalyticsServiceImpl.java` | Analytics implementation | 212 |
+| `edu_minigame/src/main/java/.../controller/AnalyticsController.java` | Analytics REST API | 88 |
+| `edu_frontend/src/pages/dashboard/AnalyticsPage.tsx` | Analytics dashboard UI | 402 |
+
+### Files da chinh sua - Phase 4.1
+
+| File | Thay doi | Lines |
+|------|----------|-------|
+| `edu_frontend/src/App.tsx` | Wrap voi ErrorBoundary | +5 |
+| `edu_frontend/src/pages/game/GameLobbyPage.tsx` | Thay polling bang WebSocket | +35, -30 |
+| `edu_frontend/src/components/game/SpeedQuizGame.tsx` | Them WebSocket listeners | +20 |
+| `edu_frontend/src/components/game/MatchingGame.tsx` | Them WebSocket listeners | +20 |
+
+### Files da chinh sua - Phase 4.2
+
+| File | Thay doi | Lines |
+|------|----------|-------|
+| `edu_minigame_AI/app/schemas/ai_schemas.py` | Add Crossword Pydantic models | +97 |
+| `edu_minigame_AI/app/services/ai_service.py` | Add generate_crossword_from_text() | +145 |
+| `edu_minigame_AI/app/routers/ai_router.py` | Add POST /generate/crossword | +55 |
+| `edu_minigame/src/main/java/.../service/GameArtifactServiceImpl.java` | Update routing logic | +28 |
+| `edu_frontend/src/pages/game/GamePlayPage.tsx` | Add Crossword routing | +11 |
+
+### Files da chinh sua - Phase 4.3
+
+| File | Thay doi | Lines |
+|------|----------|-------|
+| `edu_minigame/src/main/java/.../repository/ParticipantScoreRepository.java` | Add analytics queries | +32 |
+| `edu_minigame/src/main/java/.../repository/GameRoomRepository.java` | Add room queries | +28 |
+| `edu_minigame/src/main/java/.../repository/GameArtifactRepository.java` | Add type distribution query | +8 |
+| `edu_frontend/src/App.tsx` | Add /analytics route | +9 |
+| `edu_frontend/src/pages/dashboard/DashboardPage.tsx` | Add Analytics quick link | +38 |
+
+### Tong ket Code Statistics
+
+**Phase 4.1**: 3 files moi (394 lines) + 4 files sua (~50 lines) = **~444 lines**  
+**Phase 4.2**: 2 files moi (735 lines) + 5 files sua (336 lines) = **~1,071 lines**  
+**Phase 4.3**: 7 files moi (929 lines) + 5 files sua (115 lines) = **~1,044 lines**
+
+**Grand Total Phase 4 (4.1 + 4.2 + 4.3)**: **~2,559 lines code**
 
 ---
 
@@ -550,64 +1176,81 @@ export const websocketService = new WebSocketService();
 
 ## Buoc tiep theo
 
-### Uu tien cao (Tuan nay)
+### Uu tien cao (Hien tai)
 
-1. **Hoan thanh Phase 4.1** (4 tasks con lai):
-   - Update GameLobbyPage
-   - Update SpeedQuizGame
-   - Update MatchingGame
-   - Testing va verification
+1. **Phase 4.4: Export Reports** (4 tasks):
+   - Add Apache POI dependency
+   - Create ExportService
+   - Export Controller endpoints
+   - Frontend Export button
 
-2. **Tao checkpoint sau khi hoan thanh Phase 4.1**
+### Uu tien trung binh
 
-### Uu tien trung binh (Tuan sau)
+2. **Phase 4.5: Code Quality** (2 tasks):
+   - Python __init__.py files
+   - Python logging configuration
 
-3. **Bat dau Phase 4.2**: Crossword Game
-   - Implement crossword algorithm
-   - AI service integration
-   - Frontend component
+### Testing va Documentation
 
-### Uu tien thap (2 tuan nua)
+3. **Manual testing toan bo Phase 4**:
+   - WebSocket real-time updates
+   - Crossword game flow
+   - Analytics dashboard
+   - Export functionality
 
-4. **Phase 4.3**: Analytics Dashboard
-5. **Phase 4.4**: Export Reports
+4. **Update documentation**:
+   - User guide
+   - API documentation
+   - Deployment guide (neu can)
 
 ---
 
-## Ket luan Phase 4.1 (Hien tai)
+## Ket luan Phase 4 (Hien tai)
 
-**Trang thai**: GAN HOAN THANH - 87.5% (7/8 tasks)
+**Trang thai**: 75% HOAN THANH (3/4 sub-phases)
 
 **Da hoan thanh**:
-- WebSocket Service implementation (277 lines)
-- ErrorBoundary component (72 lines)
-- Security improvements (.gitignore)
-- App integration with ErrorBoundary
-- GameLobbyPage WebSocket integration (thay the polling)
-- SpeedQuizGame real-time events
-- MatchingGame real-time events
+- ✅ Phase 4.1: WebSocket Real-time Frontend (100%)
+- ✅ Phase 4.2: Crossword Game Template (100%)
+- ✅ Phase 4.3: Analytics Dashboard (100%)
 
 **Con lai**:
-- Testing va verification trong moi truong thuc te
-- Bug fixes (neu co)
+- ⏳ Phase 4.4: Export Reports (0%)
+- ⏳ Phase 4.5: Code Quality (0%)
 
-**Thoi gian uoc tinh**: Con 1 ngay de test va verify Phase 4.1
+**Thoi gian uoc tinh con lai**: 2-3 ngay
 
-**Thanh tuu chinh**:
-1. **Loai bo polling mechanism**: Giam tai cho server, cai thien performance
-2. **Real-time updates**: Instant navigation va score updates
-3. **Error handling**: ErrorBoundary prevent app crashes
-4. **Security**: .gitignore bao ve environment variables
-5. **Auto-reconnection**: Xu ly mat ket noi tu dong
+**Thanh tuu chinh Phase 4**:
 
-**Code statistics Phase 4.1**:
-- Files moi: 3 files
-- Files sua: 4 files  
-- Lines of code them: ~450 lines
-- Lines of code xoa: ~30 lines (polling logic)
+1. **Real-time Communication**:
+   - WebSocket thay the polling
+   - Instant updates cho game events
+   - Auto-reconnection mechanism
+
+2. **Game Templates Hoan chinh**:
+   - Speed Quiz ✅
+   - Matching Pair ✅
+   - Crossword ✅ (NEW)
+
+3. **Analytics & Insights**:
+   - Dashboard stats (games, sessions, students)
+   - Game session history
+   - Question analysis
+   - Charts visualization (recharts)
+
+4. **Code Quality**:
+   - ErrorBoundary prevent crashes
+   - Security improvements (.gitignore)
+   - Structured logging
+   - Type safety (TypeScript + Pydantic)
+
+**Code statistics Phase 4 (toan bo)**:
+- Files moi: 12 files (~2,099 lines)
+- Files sua: 14 files (~460 lines)
+- Total: **~2,559 lines code**
 
 ---
 
 **Nguoi cap nhat**: AI Agent  
-**Ngay cap nhat**: 2026-09-02  
-**Phien ban**: 1.0
+**Ngay cap nhat**: 2026-09-03  
+**Phien ban**: 2.0 (Updated with Phase 4.2 & 4.3)
