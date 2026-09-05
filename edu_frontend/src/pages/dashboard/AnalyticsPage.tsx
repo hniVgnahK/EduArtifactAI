@@ -19,7 +19,7 @@ interface DashboardStats {
 interface GameSessionHistory {
   roomCode: string;
   artifactTitle: string;
-  artifactType: string;
+  gameType: string;
   createdAt: string;
   participantCount: number;
   averageScore: number;
@@ -91,6 +91,39 @@ export default function AnalyticsPage() {
       setError(err.response?.data?.message || 'Failed to load question analysis');
     } finally {
       setIsLoadingQuestions(false);
+    }
+  };
+
+  const handleExportArtifactAnalysis = async (artifactId: string) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        setError('Authentication required to export analysis');
+        return;
+      }
+
+      const response = await fetch(`http://localhost:8080/api/analytics/artifacts/${artifactId}/export`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Export failed');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `artifact_${artifactId}_analysis.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export analysis');
     }
   };
 
@@ -304,7 +337,7 @@ export default function AnalyticsPage() {
                       <td className="px-6 py-4 text-sm text-gray-900">{session.artifactTitle}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                         <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded">
-                          {session.artifactType.replace('_', ' ')}
+                          {session.gameType.replace('_', ' ')}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
@@ -336,7 +369,20 @@ export default function AnalyticsPage() {
         {/* Question Analysis Section */}
         <div className="bg-white rounded-lg shadow">
           <div className="px-6 py-4 border-b border-gray-200">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Question Analysis</h3>
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Question Analysis</h3>
+              {selectedArtifactId && (
+                <button
+                  onClick={() => handleExportArtifactAnalysis(selectedArtifactId)}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  Export Analysis
+                </button>
+              )}
+            </div>
             <div className="flex gap-4 items-center">
               <label className="text-sm font-medium text-gray-700">Select Artifact:</label>
               <select

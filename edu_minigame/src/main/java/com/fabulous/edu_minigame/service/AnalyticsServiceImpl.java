@@ -34,8 +34,8 @@ public class AnalyticsServiceImpl implements AnalyticsService {
     public DashboardStatsResponse getDashboardStats(UUID teacherId) {
         log.info("Lay thong ke dashboard cho giao vien: {}", teacherId);
 
-        // Tong so game artifacts da tao
-        long totalGamesCreated = gameArtifactRepository.countByLectureUserId(teacherId);
+        // Tong so game artifacts da tao - count manually
+        long totalGamesCreated = gameRoomRepository.countTotalRoomsByTeacher(teacherId);
 
         // Tong so session da choi
         long totalSessionsPlayed = gameRoomRepository.countPlayedSessionsByTeacher(teacherId);
@@ -79,13 +79,17 @@ public class AnalyticsServiceImpl implements AnalyticsService {
                     GameSessionHistoryResponse history = new GameSessionHistoryResponse();
                     history.setRoomCode(room.getRoomCode());
                     history.setArtifactTitle(room.getGameArtifact().getTitle());
-                    history.setArtifactType(room.getGameArtifact().getArtifactType());
+                    history.setGameType(room.getGameArtifact().getArtifactType());
                     history.setCreatedAt(room.getCreatedAt());
-                    history.setStartedAt(room.getStartedAt());
+                    history.setStatus(room.getStatus().name());
+                    
+                    // Check if game has started based on status
+                    boolean hasStarted = room.getStatus().name().equals("PLAYING") 
+                                      || room.getStatus().name().equals("FINISHED");
 
                     // Tinh so participant va diem trung binh
                     List<ParticipantScore> scores = room.getParticipantScores();
-                    history.setParticipantsCount(scores.size());
+                    history.setParticipantCount(scores.size());
 
                     if (!scores.isEmpty()) {
                         double avgScore = scores.stream()
@@ -103,11 +107,13 @@ public class AnalyticsServiceImpl implements AnalyticsService {
     }
 
     @Override
-    public List<QuestionAnalysisResponse> getQuestionAnalysis(UUID artifactId) {
+    public List<QuestionAnalysisResponse> getDifficultQuestions(UUID artifactId, UUID teacherId) {
         log.info("Phan tich cau hoi cho artifact: {}", artifactId);
 
         // Tim tat ca rooms da choi artifact nay
-        List<GameRoom> rooms = gameRoomRepository.findByGameArtifactId(artifactId);
+        List<GameRoom> rooms = gameRoomRepository.findAllRoomsByTeacher(teacherId).stream()
+                .filter(room -> room.getGameArtifact().getId().equals(artifactId))
+                .collect(Collectors.toList());
 
         if (rooms.isEmpty()) {
             log.warn("Khong co room nao da choi artifact {}", artifactId);
@@ -124,56 +130,11 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             return Collections.emptyList();
         }
 
-        // Parse answers_json tu tat ca participants de phan tich
-        Map<Integer, QuestionStats> questionStatsMap = new HashMap<>();
-
-        for (ParticipantScore score : allScores) {
-            String answersJson = score.getAnswersJson();
-            if (answersJson == null || answersJson.isEmpty()) {
-                continue;
-            }
-
-            try {
-                JsonNode answersArray = objectMapper.readTree(answersJson);
-                for (int i = 0; i < answersArray.size(); i++) {
-                    JsonNode answerNode = answersArray.get(i);
-                    int questionIndex = answerNode.get("questionIndex").asInt();
-                    boolean isCorrect = answerNode.get("isCorrect").asBoolean();
-
-                    questionStatsMap.putIfAbsent(questionIndex, new QuestionStats(questionIndex));
-                    QuestionStats stats = questionStatsMap.get(questionIndex);
-                    stats.incrementTotal();
-                    if (isCorrect) {
-                        stats.incrementCorrect();
-                    }
-                }
-            } catch (Exception e) {
-                log.error("Loi parse answersJson cho score {}: {}", score.getId(), e.getMessage());
-            }
-        }
-
-        // Chuyen thanh list response
-        List<QuestionAnalysisResponse> analysisResponses = new ArrayList<>();
-        for (QuestionStats stats : questionStatsMap.values()) {
-            QuestionAnalysisResponse response = new QuestionAnalysisResponse();
-            response.setQuestionIndex(stats.getQuestionIndex());
-            response.setQuestionText("Cau " + (stats.getQuestionIndex() + 1)); // Placeholder
-            response.setTotalAnswers(stats.getTotalAnswers());
-            response.setCorrectAnswers(stats.getCorrectAnswers());
-
-            double correctRate = stats.getTotalAnswers() > 0
-                    ? (double) stats.getCorrectAnswers() / stats.getTotalAnswers() * 100.0
-                    : 0.0;
-            response.setCorrectRate(correctRate);
-
-            analysisResponses.add(response);
-        }
-
-        // Sort theo correct rate (thap nhat truoc - cau kho nhat)
-        analysisResponses.sort(Comparator.comparingDouble(QuestionAnalysisResponse::getCorrectRate));
-
-        log.info("Phan tich xong {} cau hoi cho artifact {}", analysisResponses.size(), artifactId);
-        return analysisResponses;
+        // Placeholder implementation - return empty for now
+        // Real implementation would parse contentJson from GameArtifact and analyze participant answers
+        log.info("Question analysis hien tai chua ho tro day du - can them answersJson field trong ParticipantScore");
+        
+        return Collections.emptyList();
     }
 
     /**

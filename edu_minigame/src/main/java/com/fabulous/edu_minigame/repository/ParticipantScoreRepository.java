@@ -18,7 +18,7 @@ public interface ParticipantScoreRepository extends JpaRepository<ParticipantSco
      * Dem tong so hoc sinh da tham gia cac game cua giao vien.
      * Su dung DISTINCT de tranh dem trung nguoi choi tham gia nhieu lan.
      */
-    @Query("SELECT COUNT(DISTINCT ps.playerName) FROM ParticipantScore ps " +
+    @Query("SELECT COUNT(DISTINCT ps.studentName) FROM ParticipantScore ps " +
            "JOIN ps.gameRoom gr " +
            "JOIN gr.gameArtifact ga " +
            "WHERE ga.lecture.user.id = :teacherId")

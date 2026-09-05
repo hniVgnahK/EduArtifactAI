@@ -168,6 +168,41 @@ export default function GameLobbyPage() {
     }
   };
 
+  const handleExportResults = async () => {
+    if (!code || !room || !isHost) return;
+
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        setError('Authentication required to export results');
+        return;
+      }
+
+      const response = await fetch(`http://localhost:8080/api/rooms/${code}/export`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Export failed');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `game_${code}_results.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export results');
+    }
+  };
+
   // Check if current user is the host
   const isHost = user && room && user.userId === room.hostUserId;
 
@@ -323,6 +358,17 @@ export default function GameLobbyPage() {
                 className="w-full py-3 px-4 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
               >
                 {isEnding ? 'Ending...' : 'End Game'}
+              </button>
+            )}
+            {(room.status === 'PLAYING' || room.status === 'FINISHED') && (
+              <button
+                onClick={handleExportResults}
+                className="w-full mt-3 py-3 px-4 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition flex items-center justify-center gap-2"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Export Results to Excel
               </button>
             )}
             {room.status === 'WAITING' && room.participantCount === 0 && (

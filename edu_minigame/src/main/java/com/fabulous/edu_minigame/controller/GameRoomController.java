@@ -8,11 +8,16 @@ import com.fabulous.edu_minigame.dto.Response.JoinRoomResponse;
 import com.fabulous.edu_minigame.dto.Response.LeaderboardResponse;
 import com.fabulous.edu_minigame.dto.Response.ParticipantScoreResponse;
 import com.fabulous.edu_minigame.dto.Response.RoomQuestionsResponse;
+import com.fabulous.edu_minigame.service.ExportService;
 import com.fabulous.edu_minigame.service.GameRoomService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,12 +25,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/rooms")
 @RequiredArgsConstructor
 @Slf4j
 public class GameRoomController {
     private final GameRoomService gameRoomService;
+    private final ExportService exportService;
 
     /**
      * Tao phong choi moi. Chi giang vien (da dang nhap) moi co quyen tao.
@@ -116,5 +125,36 @@ public class GameRoomController {
         log.info("Yeu cau lay noi dung game - code={}", code);
         RoomQuestionsResponse response = gameRoomService.getRoomQuestions(code);
         return ResponseEntity.ok(ApiResponse.success("Lay noi dung game thanh cong", response));
+    }
+
+    /**
+     * Export game room results to Excel file.
+     * Chi giang vien (owner) moi co quyen export.
+     */
+    @GetMapping("/{code}/export")
+    public ResponseEntity<byte[]> exportRoomResults(@PathVariable String code) {
+        log.info("Yeu cau export ket qua phong - code={}", code);
+        
+        // Get current teacher ID from SecurityContext
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        UUID teacherId = UUID.fromString(authentication.getName());
+        
+        try {
+            byte[] excelFile = exportService.exportGameRoomResults(code, teacherId);
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+            headers.setContentDispositionFormData("attachment", "game_room_" + code + "_results.xlsx");
+            headers.setContentLength(excelFile.length);
+            
+            log.info("Export thanh cong phong {} - file size: {} bytes", code, excelFile.length);
+            return ResponseEntity.ok()
+                    .headers(headers)
+                    .body(excelFile);
+                    
+        } catch (IOException e) {
+            log.error("Loi khi export phong {}", code, e);
+            return ResponseEntity.internalServerError().build();
+        }
     }
 }

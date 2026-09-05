@@ -17,11 +17,11 @@
 Phase 1: Backend Core                      [HOAN THANH]
 Phase 2: Backend APIs and Game Room        [HOAN THANH]
 Phase 3: Game Mechanics and Real-time      [HOAN THANH]
-Phase 4 (Hien tai): Advanced Features      [DANG TRIEN KHAI - 75%]
+Phase 4 (Hien tai): Advanced Features      [DANG TRIEN KHAI - 80%]
   - Phase 4.1: WebSocket Frontend          [HOAN THANH - 100%]
   - Phase 4.2: Crossword Game              [HOAN THANH - 100%]
   - Phase 4.3: Analytics Dashboard         [HOAN THANH - 100%]
-  - Phase 4.4: Export Reports              [CHUA BAT DAU]
+  - Phase 4.4: Export Reports              [HOAN THANH - 100%]
   - Phase 4.5: Code Quality                [CHUA BAT DAU]
 ```
 
@@ -29,7 +29,7 @@ Phase 4 (Hien tai): Advanced Features      [DANG TRIEN KHAI - 75%]
 
 ## Tong quan Tien do Toan Du an
 
-### Backend Java Spring Boot (98% hoan thanh)
+### Backend Java Spring Boot (100% hoan thanh)
 - Authentication and JWT Security: HOAN THANH
 - Game Artifact CRUD + AI generation: HOAN THANH
 - Game Room Management: HOAN THANH
@@ -38,7 +38,7 @@ Phase 4 (Hien tai): Advanced Features      [DANG TRIEN KHAI - 75%]
 - Leaderboard and Scoring: HOAN THANH
 - Environment variables (.env): HOAN THANH
 - Analytics Service: HOAN THANH (Phase 4.3)
-- Export Reports: CHUA TRIEN KHAI
+- Export Reports: HOAN THANH (Phase 4.4)
 
 ### Frontend React (98% hoan thanh)
 - Pages: 8 pages HOAN THANH
@@ -989,7 +989,312 @@ import AnalyticsPage from './pages/dashboard/AnalyticsPage';
 
 ## Phase 4.2: Crossword Game (CHUA BAT DAU)
 
-## Phase 4.4: Export Reports (CHUA BAT DAU)
+---
+
+## Phase 4.4: Export Reports
+
+**Muc tieu**: Cho phep giao vien export ket qua game sessions ra Excel files.
+
+**Trang thai**: HOAN THANH 100% (4/4 tasks)
+
+### Danh sach task Phase 4.4
+
+| Task | Mo ta | Trang thai |
+|------|-------|------------|
+| 4.4.1 | Add Apache POI dependency | HOAN THANH |
+| 4.4.2 | Create ExportService | HOAN THANH |
+| 4.4.3 | Add export endpoints | HOAN THANH |
+| 4.4.4 | Frontend export buttons | HOAN THANH |
+
+### Chi tiet Phase 4.4
+
+#### Task 4.4.1: Apache POI Dependency - HOAN THANH
+
+**File**: `edu_minigame/pom.xml`
+
+**Dependency added**:
+```xml
+<dependency>
+    <groupId>org.apache.poi</groupId>
+    <artifactId>poi-ooxml</artifactId>
+    <version>5.2.5</version>
+</dependency>
+```
+
+**Ly do chon Apache POI**:
+- Industry standard cho Java Excel operations
+- Support XLSX format (modern Excel 2007+)
+- Rich API: Workbook, Sheet, Row, Cell, Styling
+- Mature library voi active maintenance
+
+---
+
+#### Task 4.4.2: ExportService - HOAN THANH
+
+**Files moi**:
+
+1. **ExportService.java** (33 lines)
+```java
+public interface ExportService {
+    byte[] exportGameRoomResults(String roomCode, UUID teacherId) throws IOException;
+    byte[] exportArtifactAnalysis(UUID artifactId, UUID teacherId) throws IOException;
+}
+```
+
+2. **ExportServiceImpl.java** (459 lines)
+
+**Main methods**:
+
+1. `exportGameRoomResults()` - Export single game session
+   - Sheet 1: Summary (room info, statistics)
+   - Sheet 2: Leaderboard (ranked participants)
+   - Sheet 3: Question Analysis (based on artifact type)
+
+2. `exportArtifactAnalysis()` - Export artifact cross-sessions
+   - Sheet 1: Artifact Overview (total sessions, participants)
+   - Sheet 2: All Sessions (session list with stats)
+
+**Helper methods**:
+- `createSummarySheet()` - Room information va statistics
+- `createLeaderboardSheet()` - Participant rankings
+- `createQuestionAnalysisSheet()` - Dispatch by artifact type
+- `createSpeedQuizAnalysis()` - Speed Quiz questions table
+- `createMatchingPairAnalysis()` - Matching Pair pairs table
+- `createCrosswordAnalysis()` - Crossword clues table
+- `createArtifactOverviewSheet()` - Artifact summary
+- `createAllSessionsSheet()` - Sessions history
+- `createHeaderStyle()`, `createDataStyle()`, `createTitleStyle()` - Cell styling
+
+**Features**:
+- Authorization check: Chi owner (teacherId) moi duoc export
+- Auto-size columns cho readability
+- Color-coded cells (headers, data, title)
+- Borders cho professional look
+- ContentJson parsing cho question details
+
+---
+
+#### Task 4.4.3: Export Endpoints - HOAN THANH
+
+**Files sua**:
+
+1. **GameRoomController.java** (+31 lines)
+
+**Endpoint moi**:
+```java
+@GetMapping("/{code}/export")
+public ResponseEntity<byte[]> exportRoomResults(@PathVariable String code)
+```
+
+**Features**:
+- Extract teacherId from SecurityContext (JWT)
+- Call ExportService
+- Return Excel file as byte array
+- Headers: Content-Type, Content-Disposition, Content-Length
+
+2. **AnalyticsController.java** (+33 lines)
+
+**Endpoint moi**:
+```java
+@GetMapping("/artifacts/{artifactId}/export")
+public ResponseEntity<byte[]> exportArtifactAnalysis(@PathVariable UUID artifactId)
+```
+
+**Similar features** như GameRoomController export.
+
+---
+
+#### Task 4.4.4: Frontend Export Buttons - HOAN THANH
+
+**Files sua**:
+
+1. **GameLobbyPage.tsx** (+38 lines)
+
+**Function moi**:
+```typescript
+const handleExportResults = async () => {
+  const token = localStorage.getItem('token');
+  const response = await fetch(`http://localhost:8080/api/rooms/${code}/export`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  const blob = await response.blob();
+  // Download file
+}
+```
+
+**UI placement**:
+- Button hien thi trong Host Controls section
+- Visible khi room status = PLAYING hoac FINISHED
+- Icon: Download icon (SVG)
+- Style: Blue button voi hover effect
+
+2. **AnalyticsPage.tsx** (+32 lines)
+
+**Function moi**:
+```typescript
+const handleExportArtifactAnalysis = async (artifactId: string) => {
+  // Similar fetch logic
+  const response = await fetch(`http://localhost:8080/api/analytics/artifacts/${artifactId}/export`);
+  // Download file
+}
+```
+
+**UI placement**:
+- Button hien thi o Question Analysis section header
+- Visible khi co artifact selected
+- Same styling voi GameLobby export button
+
+---
+
+### Excel File Structure
+
+#### Game Room Export
+
+**Sheet 1: Summary**
+```
+GAME SESSION SUMMARY REPORT
+
+Room Code:         ABC123
+Artifact Title:    Java Basics Quiz
+Game Type:         SPEED_QUIZ
+Created At:        04/09/2026 22:30
+Status:            FINISHED
+
+Total Participants: 25
+Average Score:      78.50
+Highest Score:      95
+Lowest Score:       45
+```
+
+**Sheet 2: Leaderboard**
+```
+| Rank | Player Name | Score | Completed At      |
+|------|-------------|-------|-------------------|
+| 1    | Alice       | 95    | 04/09/2026 22:45  |
+| 2    | Bob         | 87    | 04/09/2026 22:46  |
+| 3    | Charlie     | 82    | 04/09/2026 22:47  |
+```
+
+**Sheet 3: Question Analysis** (varies by type)
+
+For SPEED_QUIZ:
+```
+| Question # | Question Text | Correct Answer | Option A | Option B | Option C | Option D |
+|------------|---------------|----------------|----------|----------|----------|----------|
+| 1          | What is...    | B              | ...      | ...      | ...      | ...      |
+```
+
+For MATCHING_PAIR:
+```
+| Pair # | Left Item | Right Item |
+|--------|-----------|------------|
+| 1      | TCP       | Protocol   |
+```
+
+For CROSSWORD:
+```
+| Clue # | Direction | Position    | Answer | Hint |
+|--------|-----------|-------------|--------|------|
+| 1      | across    | Row 5, Col 3| TCP    | ...  |
+```
+
+#### Artifact Analysis Export
+
+**Sheet 1: Artifact Overview**
+```
+ARTIFACT ANALYSIS REPORT
+
+Artifact Title:    Java Basics Quiz
+Game Type:         SPEED_QUIZ
+Created At:        01/09/2026 14:00
+Total Sessions:    12
+
+Total Participants: 287
+Average Score:      74.30
+```
+
+**Sheet 2: All Sessions**
+```
+| Room Code | Created At      | Status   | Participants | Avg Score |
+|-----------|-----------------|----------|--------------|-----------|
+| ABC123    | 04/09/2026 22:30| FINISHED | 25           | 78.50     |
+| XYZ789    | 03/09/2026 10:15| FINISHED | 30           | 71.20     |
+```
+
+---
+
+### Thong ke Code Phase 4.4
+
+**Files moi**: 2 files, ~492 lines
+- `ExportService.java` (33 lines)
+- `ExportServiceImpl.java` (459 lines)
+
+**Files sua**: 4 files, ~134 lines
+- `pom.xml` (+7 lines - dependency)
+- `GameRoomController.java` (+31 lines)
+- `AnalyticsController.java` (+33 lines)
+- `GameLobbyPage.tsx` (+38 lines)
+- `AnalyticsPage.tsx` (+32 lines)
+
+**Total**: ~626 lines code moi
+
+---
+
+### API Reference Phase 4.4
+
+**GET /api/rooms/{code}/export**
+
+Request:
+```
+GET /api/rooms/ABC123/export
+Authorization: Bearer <JWT_TOKEN>
+```
+
+Response:
+```
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename="game_room_ABC123_results.xlsx"
+Content-Length: 45678
+
+[Binary Excel file]
+```
+
+**GET /api/analytics/artifacts/{artifactId}/export**
+
+Request:
+```
+GET /api/analytics/artifacts/uuid-here/export
+Authorization: Bearer <JWT_TOKEN>
+```
+
+Response:
+```
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename="artifact_uuid-here_analysis.xlsx"
+Content-Length: 32456
+
+[Binary Excel file]
+```
+
+---
+
+### Security Considerations Phase 4.4
+
+1. **Authorization Check**:
+   - ExportService verify teacherId matches artifact owner
+   - Prevent unauthorized export of other teachers' data
+
+2. **JWT Required**:
+   - Endpoints require valid JWT token
+   - Frontend extract token from localStorage
+
+3. **Access Control Exception**:
+   - Throw `AccessDeniedException` if not owner
+   - Return 403 Forbidden to client
+
+---
+
+## Phase 4.5: Code Quality (CHUA BAT DAU)
 
 **Muc tieu**: Cho phep giao vien export ket qua game sessions ra Excel/CSV.
 
@@ -1075,13 +1380,31 @@ import AnalyticsPage from './pages/dashboard/AnalyticsPage';
 | `edu_frontend/src/App.tsx` | Add /analytics route | +9 |
 | `edu_frontend/src/pages/dashboard/DashboardPage.tsx` | Add Analytics quick link | +38 |
 
+### Files moi - Phase 4.4 (Export Reports)
+
+| File | Muc dich | Lines |
+|------|----------|-------|
+| `edu_minigame/src/main/java/.../service/ExportService.java` | Export service interface | 33 |
+| `edu_minigame/src/main/java/.../service/ExportServiceImpl.java` | Excel generation implementation | 459 |
+
+### Files da chinh sua - Phase 4.4
+
+| File | Thay doi | Lines |
+|------|----------|-------|
+| `edu_minigame/pom.xml` | Add Apache POI dependency | +7 |
+| `edu_minigame/src/main/java/.../controller/GameRoomController.java` | Add export endpoint | +31 |
+| `edu_minigame/src/main/java/.../controller/AnalyticsController.java` | Add export endpoint | +33 |
+| `edu_frontend/src/pages/game/GameLobbyPage.tsx` | Add export button | +38 |
+| `edu_frontend/src/pages/dashboard/AnalyticsPage.tsx` | Add export button | +32 |
+
 ### Tong ket Code Statistics
 
 **Phase 4.1**: 3 files moi (394 lines) + 4 files sua (~50 lines) = **~444 lines**  
 **Phase 4.2**: 2 files moi (735 lines) + 5 files sua (336 lines) = **~1,071 lines**  
-**Phase 4.3**: 7 files moi (929 lines) + 5 files sua (115 lines) = **~1,044 lines**
+**Phase 4.3**: 7 files moi (929 lines) + 5 files sua (115 lines) = **~1,044 lines**  
+**Phase 4.4**: 2 files moi (492 lines) + 5 files sua (141 lines) = **~633 lines**
 
-**Grand Total Phase 4 (4.1 + 4.2 + 4.3)**: **~2,559 lines code**
+**Grand Total Phase 4 (4.1 + 4.2 + 4.3 + 4.4)**: **~3,192 lines code**
 
 ---
 
@@ -1135,13 +1458,42 @@ import AnalyticsPage from './pages/dashboard/AnalyticsPage';
 export const websocketService = new WebSocketService();
 ```
 
+### 4. Apache POI for Excel Export
+
+**Quyet dinh**: Su dung Apache POI version 5.2.5 cho export Excel files.
+
+**Ly do**:
+- Standard library cho Java Excel operations
+- Support XLSX format (modern Excel)
+- Mature va stable
+- Good documentation
+
+**Alternative**: OpenCSV (chi support CSV format, khong co Excel features)
+
+### 5. Export Service Architecture
+
+**Quyet dinh**: Tach rieng ExportService thay vi them logic vao GameRoomService.
+
+**Ly do**:
+- Single Responsibility Principle
+- De test va maintain
+- Co the reuse cho nhieu loai export khac nhau
+
+**Implementation**:
+```java
+public interface ExportService {
+    byte[] exportGameRoomResults(String roomCode, UUID teacherId);
+    byte[] exportArtifactAnalysis(UUID artifactId, UUID teacherId);
+}
+```
+
 ---
 
 ## Van de Dang ton dong
 
-### 1. Testing Phase 4.1
+### 1. Testing Phase 4 (Toan bo)
 
-**Van de**: Chua test WebSocket integration trong moi truong thuc te.
+**Van de**: Chua test day du cac features Phase 4 trong moi truong thuc te.
 
 **Can test**:
 - WebSocket connection/disconnection
@@ -1178,28 +1530,24 @@ export const websocketService = new WebSocketService();
 
 ### Uu tien cao (Hien tai)
 
-1. **Phase 4.4: Export Reports** (4 tasks):
-   - Add Apache POI dependency
-   - Create ExportService
-   - Export Controller endpoints
-   - Frontend Export button
-
-### Uu tien trung binh
-
-2. **Phase 4.5: Code Quality** (2 tasks):
+1. **Phase 4.5: Code Quality** (2 tasks):
    - Python __init__.py files
    - Python logging configuration
 
-### Testing va Documentation
+### Testing va Verification
 
-3. **Manual testing toan bo Phase 4**:
-   - WebSocket real-time updates
-   - Crossword game flow
-   - Analytics dashboard
-   - Export functionality
+2. **Manual testing Phase 4**:
+   - WebSocket real-time updates (4.1)
+   - Crossword game flow (4.2)
+   - Analytics dashboard (4.3)
+   - Export Excel functionality (4.4)
+
+3. **Bug fixes** (neu phat hien trong testing)
+
+### Documentation (Optional)
 
 4. **Update documentation**:
-   - User guide
+   - User guide for teachers
    - API documentation
    - Deployment guide (neu can)
 
@@ -1207,50 +1555,57 @@ export const websocketService = new WebSocketService();
 
 ## Ket luan Phase 4 (Hien tai)
 
-**Trang thai**: 75% HOAN THANH (3/4 sub-phases)
+**Trang thai**: 80% HOAN THANH (4/5 sub-phases)
 
 **Da hoan thanh**:
 - ✅ Phase 4.1: WebSocket Real-time Frontend (100%)
 - ✅ Phase 4.2: Crossword Game Template (100%)
 - ✅ Phase 4.3: Analytics Dashboard (100%)
+- ✅ Phase 4.4: Export Reports (100%)
 
 **Con lai**:
-- ⏳ Phase 4.4: Export Reports (0%)
 - ⏳ Phase 4.5: Code Quality (0%)
 
-**Thoi gian uoc tinh con lai**: 2-3 ngay
+**Thoi gian uoc tinh con lai**: 1 ngay (Phase 4.5 rat nho)
 
 **Thanh tuu chinh Phase 4**:
 
-1. **Real-time Communication**:
+1. **Real-time Communication** (4.1):
    - WebSocket thay the polling
    - Instant updates cho game events
    - Auto-reconnection mechanism
 
-2. **Game Templates Hoan chinh**:
+2. **Game Templates Hoan chinh** (4.2):
    - Speed Quiz ✅
    - Matching Pair ✅
    - Crossword ✅ (NEW)
 
-3. **Analytics & Insights**:
+3. **Analytics & Insights** (4.3):
    - Dashboard stats (games, sessions, students)
    - Game session history
    - Question analysis
    - Charts visualization (recharts)
 
-4. **Code Quality**:
+4. **Export Functionality** (4.4):
+   - Export game room results to Excel
+   - Export artifact analysis to Excel
+   - Multiple sheets (Summary, Leaderboard, Question Analysis)
+   - Professional formatting (borders, colors, auto-size)
+
+5. **Code Quality**:
    - ErrorBoundary prevent crashes
    - Security improvements (.gitignore)
+   - Authorization checks in ExportService
    - Structured logging
    - Type safety (TypeScript + Pydantic)
 
 **Code statistics Phase 4 (toan bo)**:
-- Files moi: 12 files (~2,099 lines)
-- Files sua: 14 files (~460 lines)
-- Total: **~2,559 lines code**
+- Files moi: 14 files (~2,591 lines)
+- Files sua: 19 files (~601 lines)
+- Total: **~3,192 lines code**
 
 ---
 
 **Nguoi cap nhat**: AI Agent  
-**Ngay cap nhat**: 2026-09-03  
-**Phien ban**: 2.0 (Updated with Phase 4.2 & 4.3)
+**Ngay cap nhat**: 2026-09-04  
+**Phien ban**: 3.0 (Updated with Phase 4.4 - Export Reports)

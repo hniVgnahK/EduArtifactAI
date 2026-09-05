@@ -6,12 +6,16 @@ import com.fabulous.edu_minigame.dto.Response.GameSessionHistoryResponse;
 import com.fabulous.edu_minigame.dto.Response.QuestionAnalysisResponse;
 import com.fabulous.edu_minigame.entity.User;
 import com.fabulous.edu_minigame.service.AnalyticsService;
+import com.fabulous.edu_minigame.service.ExportService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
@@ -26,6 +30,7 @@ import java.util.UUID;
 public class AnalyticsController {
 
     private final AnalyticsService analyticsService;
+    private final ExportService exportService;
 
     /**
      * GET /api/analytics/dashboard
@@ -83,5 +88,38 @@ public class AnalyticsController {
                 "Phan tich cau hoi thanh cong", 
                 analysis
         ));
+    }
+
+    /**
+     * GET /api/analytics/artifacts/{artifactId}/export
+     * Export artifact analysis to Excel file.
+     * Chi giao vien (owner) moi co quyen export.
+     */
+    @GetMapping("/artifacts/{artifactId}/export")
+    public ResponseEntity<byte[]> exportArtifactAnalysis(
+            @PathVariable UUID artifactId,
+            Authentication authentication
+    ) {
+        log.info("Yeu cau export phan tich artifact - artifactId={}", artifactId);
+        
+        User currentUser = (User) authentication.getPrincipal();
+        
+        try {
+            byte[] excelFile = exportService.exportArtifactAnalysis(artifactId, currentUser.getId());
+            
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+            headers.setContentDispositionFormData("attachment", "artifact_" + artifactId + "_analysis.xlsx");
+            headers.setContentLength(excelFile.length);
+            
+            log.info("Export thanh cong artifact {} - file size: {} bytes", artifactId, excelFile.length);
+            return ResponseEntity.ok()
+                    .headers(headers)
+                    .body(excelFile);
+                    
+        } catch (IOException e) {
+            log.error("Loi khi export artifact ", artifactId, e);
+            return ResponseEntity.internalServerError().build();
+        }
     }
 }
