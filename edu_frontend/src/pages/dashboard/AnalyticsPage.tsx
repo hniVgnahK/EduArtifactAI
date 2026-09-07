@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { apiService } from '../../services/api';
+import axios from 'axios';
 import {
-  LineChart, Line, PieChart, Pie, BarChart, Bar,
+  LineChart, Line, PieChart, Pie,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer, Cell
 } from 'recharts';
@@ -59,7 +59,10 @@ export default function AnalyticsPage() {
   const loadDashboardStats = async () => {
     try {
       setIsLoadingStats(true);
-      const response = await apiService.get('/api/analytics/dashboard');
+      const token = localStorage.getItem('token');
+      const response = await axios.get('/api/analytics/dashboard', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       setStats(response.data);
     } catch (err: any) {
       console.error('Failed to load dashboard stats:', err);
@@ -72,7 +75,10 @@ export default function AnalyticsPage() {
   const loadSessionHistory = async () => {
     try {
       setIsLoadingHistory(true);
-      const response = await apiService.get('/api/analytics/sessions');
+      const token = localStorage.getItem('token');
+      const response = await axios.get('/api/analytics/sessions', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       setSessionHistory(response.data);
     } catch (err: any) {
       console.error('Failed to load session history:', err);
@@ -84,7 +90,10 @@ export default function AnalyticsPage() {
   const loadQuestionAnalysis = async (artifactId: string) => {
     try {
       setIsLoadingQuestions(true);
-      const response = await apiService.get(`/api/analytics/artifacts/${artifactId}/questions`);
+      const token = localStorage.getItem('token');
+      const response = await axios.get(`/api/analytics/artifacts/${artifactId}/questions`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       setQuestionAnalysis(response.data);
     } catch (err: any) {
       console.error('Failed to load question analysis:', err);
@@ -266,12 +275,12 @@ export default function AnalyticsPage() {
                     cx="50%"
                     cy="50%"
                     labelLine={false}
-                    label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                    label={({ name, percent }) => `${name} (${((percent || 0) * 100).toFixed(0)}%)`}
                     outerRadius={80}
                     fill="#8884d8"
                     dataKey="value"
                   >
-                    {gameTypeData.map((entry, index) => (
+                    {gameTypeData.map((_entry, index) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>

@@ -42,4 +42,16 @@ public interface ParticipantScoreRepository extends JpaRepository<ParticipantSco
            "WHERE ga.lecture.user.id = :teacherId " +
            "ORDER BY ps.score DESC")
     List<ParticipantScore> findTopParticipantsByTeacher(@Param("teacherId") UUID teacherId);
+    
+    /**
+     * Lay danh sach participants theo room IDs
+     */
+    @Query("SELECT ps FROM ParticipantScore ps WHERE ps.gameRoom.id IN :roomIds")
+    List<ParticipantScore> findByRoomIdIn(@Param("roomIds") List<UUID> roomIds);
+    
+    /**
+     * Lay danh sach participants theo room ID, sap xep theo diem giam dan
+     */
+    @Query("SELECT ps FROM ParticipantScore ps WHERE ps.gameRoom.id = :roomId ORDER BY ps.score DESC")
+    List<ParticipantScore> findByRoomIdOrderByScoreDesc(@Param("roomId") UUID roomId);
 }

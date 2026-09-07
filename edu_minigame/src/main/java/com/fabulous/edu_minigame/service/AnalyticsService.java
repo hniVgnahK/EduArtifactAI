@@ -1,40 +1,39 @@
 package com.fabulous.edu_minigame.service;
 
-import com.fabulous.edu_minigame.dto.Response.DashboardStatsResponse;
-import com.fabulous.edu_minigame.dto.Response.GameSessionHistoryResponse;
-import com.fabulous.edu_minigame.dto.Response.QuestionAnalysisResponse;
+import com.fabulous.edu_minigame.dto.DashboardStatsDTO;
+import com.fabulous.edu_minigame.dto.GameSessionHistoryDTO;
+import com.fabulous.edu_minigame.dto.QuestionAnalysisDTO;
 
 import java.util.List;
-import java.util.UUID;
+import java.util.Map;
 
 /**
- * Service cung cap cac thong ke va phan tich cho Teacher Dashboard.
- * Tuong thich voi SOLID principles: Interface-based design.
+ * Service xử lý Analytics & Reporting
  */
 public interface AnalyticsService {
-
+    
     /**
-     * Lay thong ke tong quan cho dashboard cua giao vien hien tai.
-     *
-     * @param teacherId ID cua giao vien
-     * @return DashboardStatsResponse chua cac metrics tong hop
+     * Lấy dashboard statistics cho giáo viên by username
      */
-    DashboardStatsResponse getDashboardStats(UUID teacherId);
-
+    DashboardStatsDTO getDashboardStatsByUsername(String username);
+    
     /**
-     * Lay lich su cac game session ma giao vien da tao.
-     *
-     * @param teacherId ID cua giao vien
-     * @return Danh sach GameSessionHistoryResponse
+     * Lấy lịch sử các phiên chơi by username
      */
-    List<GameSessionHistoryResponse> getGameSessionHistory(UUID teacherId);
-
+    List<GameSessionHistoryDTO> getSessionHistoryByUsername(String username);
+    
     /**
-     * Phan tich cac cau hoi kho (correct rate thap) cua mot artifact.
-     *
-     * @param artifactId ID cua game artifact
-     * @param teacherId ID cua giao vien (de verify ownership)
-     * @return Danh sach QuestionAnalysisResponse
+     * Phân tích chi tiết từng câu hỏi của một artifact by username
      */
-    List<QuestionAnalysisResponse> getDifficultQuestions(UUID artifactId, UUID teacherId);
+    List<QuestionAnalysisDTO> getQuestionAnalysisByUsername(String artifactId, String username);
+    
+    /**
+     * Xuất báo cáo Excel cho một artifact by username
+     */
+    byte[] exportArtifactAnalysisExcelByUsername(String artifactId, String username);
+    
+    /**
+     * Lấy lịch sử leaderboard theo thời gian
+     */
+    List<Map<String, Object>> getLeaderboardHistory(String roomCode);
 }

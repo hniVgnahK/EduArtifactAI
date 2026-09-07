@@ -1,151 +1,214 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import Button3D from '../../components/ui/Button3D';
+import Badge from '../../components/ui/Badge';
 
 export default function DashboardPage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [artifactCode, setArtifactCode] = useState('');
+  const [roomCode, setRoomCode] = useState('');
 
-  const handleCreateRoom = () => {
-    navigate('/artifacts/new');
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Navigate to create page with file
+      navigate('/artifacts/new');
+    }
   };
 
   const handleJoinRoom = (e: React.FormEvent) => {
     e.preventDefault();
-    if (artifactCode.trim()) {
-      navigate(`/game/${artifactCode.trim().toUpperCase()}`);
+    if (roomCode.trim()) {
+      navigate(`/game/${roomCode.trim().toUpperCase()}`);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-surface font-jakarta">
       {/* Header */}
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex justify-between items-center">
-            <div className="flex items-center">
-              <h1 className="text-2xl font-bold text-primary-600">EduArtifact</h1>
+      <header className="fixed top-0 w-full z-50 bg-surface-container-lowest/90 backdrop-blur-xl shadow-sm border-b border-surface-container">
+        <div className="h-20 max-w-7xl mx-auto px-unit-lg flex items-center justify-between">
+          <div className="flex items-center gap-unit-sm">
+            <div className="w-11 h-11 rounded-2xl bg-primary flex items-center justify-center shadow-3d-sm shadow-primary-dark">
+              <span className="material-symbols-outlined text-on-primary text-[26px]">sports_esports</span>
             </div>
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-gray-600">Welcome, {user?.username}</span>
-              <button
-                onClick={logout}
-                className="text-sm text-gray-600 hover:text-gray-900 transition"
-              >
-                Logout
-              </button>
+            <div className="flex flex-col leading-tight">
+              <span className="font-rubik text-xl font-bold text-primary tracking-tight">EduArtifact</span>
+              <span className="font-rubik text-xs font-extrabold uppercase tracking-wider text-secondary">Play Arena</span>
             </div>
+          </div>
+          
+          <div className="flex items-center gap-unit-sm">
+            <Badge variant="neutral" size="sm">
+              <span className="material-symbols-outlined text-[16px]">person</span>
+              {user?.username}
+            </Badge>
+            <button
+              onClick={logout}
+              className="px-unit-md py-unit-xs rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface-variant text-label-md font-rubik font-bold transition"
+            >
+              Logout
+            </button>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="text-center mb-12">
-          <h2 className="text-4xl font-bold text-gray-900 mb-4">
-            Transform Your Lectures into Interactive Games
-          </h2>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-            Create engaging educational games from your lecture materials in minutes.
-            Perfect for classrooms and self-study.
-          </p>
-        </div>
+      <main className="pt-20 pb-unit-3xl">
+        {/* Ambient Background Blobs */}
+        <div className="fixed -top-24 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
+        <div className="fixed top-1/2 -right-24 w-80 h-80 bg-secondary-container/20 rounded-full blur-3xl pointer-events-none -z-10"></div>
 
-        {/* Action Cards */}
-        <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto mb-8">
-          {/* Create Game Card */}
-          <div className="bg-white rounded-xl shadow-lg p-8 hover:shadow-xl transition">
-            <div className="w-16 h-16 bg-primary-100 rounded-xl flex items-center justify-center mb-6">
-              <svg className="w-8 h-8 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-              </svg>
-            </div>
-            <h3 className="text-xl font-semibold text-gray-900 mb-2">Create New Game</h3>
-            <p className="text-gray-600 mb-6">
-              Upload your lecture file (PDF, PPTX, DOCX) and let AI generate an interactive game for you.
+        <div className="max-w-7xl mx-auto px-unit-lg py-unit-xl">
+          {/* Hero Section */}
+          <div className="text-center mb-unit-2xl">
+            <Badge variant="primary" size="md" icon={<span>✨</span>}>
+              AI Engine v3.5 • Hỗ trợ PDF, PowerPoint & YouTube
+            </Badge>
+            
+            <h1 className="font-rubik text-headline-xl-mobile lg:text-headline-xl text-on-surface tracking-tight mt-unit-md mb-unit-md">
+              Tạo trò chơi lớp học chỉ trong <span className="text-primary underline decoration-secondary-container decoration-wavy decoration-2">1 nốt nhạc!</span> 🪄✨
+            </h1>
+            
+            <p className="font-jakarta text-body-lg text-on-surface-variant max-w-2xl mx-auto leading-relaxed">
+              Thả file bài giảng (PDF, PPTX) hoặc dán đường link — AI biến thành Mini-Game tương tác cực vui cho học sinh sau 10 giây!
             </p>
-            <button
-              onClick={handleCreateRoom}
-              className="w-full py-3 px-4 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 transition"
-            >
-              Upload Lecture File
-            </button>
+
+            {/* Quick Metrics */}
+            <div className="flex flex-wrap items-center justify-center gap-unit-md mt-unit-lg">
+              <Badge variant="neutral" icon={<span>🔥</span>}>32,450+ Phòng game đã mở</Badge>
+              <Badge variant="neutral" icon={<span>⚡</span>}>Chấm điểm & Thống kê Tức thì</Badge>
+              <Badge variant="neutral" icon={<span>🎒</span>}>Không cần cài đặt App</Badge>
+            </div>
           </div>
 
-          {/* Join Game Card */}
-          <div className="bg-white rounded-xl shadow-lg p-8 hover:shadow-xl transition">
-            <div className="w-16 h-16 bg-secondary-100 rounded-xl flex items-center justify-center mb-6">
-              <svg className="w-8 h-8 text-secondary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-              </svg>
+          {/* Big Upload Box */}
+          <div className="w-full max-w-4xl mx-auto bg-surface-container-lowest rounded-3xl p-unit-2xl shadow-xl mb-unit-3xl">
+            <div className="bg-surface-container-low hover:bg-surface-container rounded-3xl p-unit-xl flex flex-col items-center justify-center text-center transition-all cursor-pointer group">
+              <div className="w-20 h-20 rounded-full bg-primary-container text-on-primary flex items-center justify-center mb-unit-md shadow-3d-md shadow-primary-dark group-hover:-translate-y-1 transition-transform">
+                <span className="material-symbols-outlined text-[40px] animate-bounce" style={{animationDuration: '2.2s'}}>rocket_launch</span>
+              </div>
+              
+              <p className="font-rubik text-headline-md text-on-surface mb-unit-xs">
+                Kéo thả bài giảng hoặc slide vào đây!
+              </p>
+              <p className="font-jakarta text-body-sm text-on-surface-variant mb-unit-lg max-w-md">
+                Hệ thống tự phân tích cấu trúc kiến thức, tạo tự động bộ câu hỏi trắc nghiệm kèm giải thích chi tiết.
+              </p>
+              
+              <input
+                type="file"
+                accept=".pdf,.pptx,.ppt"
+                onChange={handleFileUpload}
+                className="hidden"
+                id="fileUpload"
+              />
+              <label htmlFor="fileUpload" className="cursor-pointer inline-block">
+                <div>
+                  <Button3D variant="primary" size="lg">
+                    <span className="material-symbols-outlined text-[22px]">upload_file</span>
+                    📂 Chọn file Slide / Bài giảng (.PDF, .PPTX)
+                  </Button3D>
+                </div>
+              </label>
             </div>
-            <h3 className="text-xl font-semibold text-gray-900 mb-2">Join a Game</h3>
-            <p className="text-gray-600 mb-6">
-              Enter the room code shared by your teacher to join the game.
-            </p>
-            <form onSubmit={handleJoinRoom} className="space-y-4">
+
+            {/* Or divider */}
+            <div className="flex items-center gap-unit-md my-unit-lg">
+              <div className="flex-1 h-0.5 bg-surface-container-high rounded-full"></div>
+              <span className="font-rubik text-label-sm uppercase text-outline tracking-wider">hoặc sử dụng liên kết</span>
+              <div className="flex-1 h-0.5 bg-surface-container-high rounded-full"></div>
+            </div>
+
+            {/* Link input */}
+            <div className="flex flex-col sm:flex-row gap-unit-xs bg-surface-container-low p-unit-xs rounded-2xl">
               <input
                 type="text"
-                value={artifactCode}
-                onChange={(e) => setArtifactCode(e.target.value.toUpperCase())}
-                placeholder="Enter room code"
-                maxLength={6}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-center text-xl tracking-widest uppercase"
+                id="promptInput"
+                placeholder="Dán chủ đề bất kỳ, tóm tắt bài học hoặc đường link YouTube..."
+                className="flex-1 px-unit-md py-unit-sm bg-surface-container-lowest rounded-xl outline-none font-jakarta text-body-md text-on-surface placeholder:text-outline"
               />
-              <button
-                type="submit"
-                className="w-full py-3 px-4 bg-secondary-600 text-white font-medium rounded-lg hover:bg-secondary-700 transition"
-              >
-                Join Game
-              </button>
-            </form>
-          </div>
-        </div>
+              <Button3D variant="secondary">
+                <span className="material-symbols-outlined text-[20px]">auto_awesome</span>
+                Tạo Game AI
+              </Button3D>
+            </div>
 
-        {/* Quick Links */}
-        <div className="max-w-4xl mx-auto">
-          <div className="bg-white rounded-xl shadow-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Quick Links</h3>
-            <div className="grid md:grid-cols-2 gap-4">
+            {/* Quick One-Click Sample Pills */}
+            <div className="flex flex-wrap items-center gap-unit-xs mt-unit-md text-on-surface-variant font-body-sm text-body-sm">
+              <span className="font-label-md text-label-md text-on-surface">💡 Ý tưởng nhanh:</span>
               <button
-                onClick={() => navigate('/artifacts')}
-                className="p-4 text-left border border-gray-200 rounded-lg hover:border-primary-500 hover:shadow transition"
+                type="button"
+                onClick={() => {
+                  const input = document.getElementById('promptInput') as HTMLInputElement;
+                  if (input) input.value = 'Mạng máy tính & Mô hình OSI, TCP/IP';
+                }}
+                className="inline-flex items-center gap-unit-2xs px-unit-md py-unit-2xs rounded-full bg-secondary-fixed text-on-secondary-fixed hover:bg-secondary-fixed-dim font-label-md text-label-md shadow-[0_2px_0_#ffb0cd] transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-3">
-                  <svg className="w-5 h-5 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                  </svg>
-                  <div>
-                    <div className="font-medium text-gray-900">My Artifacts</div>
-                    <div className="text-sm text-gray-500">Manage your game templates</div>
-                  </div>
-                </div>
+                <span>⚡ Thử mẫu: Mạng máy tính & TCP/IP</span>
               </button>
-              
               <button
-                onClick={() => navigate('/analytics')}
-                className="p-4 text-left border border-gray-200 rounded-lg hover:border-primary-500 hover:shadow transition"
+                type="button"
+                onClick={() => {
+                  const input = document.getElementById('promptInput') as HTMLInputElement;
+                  if (input) input.value = 'Hệ Mặt Trời & Các Hành Tinh Khoa Học Lớp 6';
+                }}
+                className="inline-flex items-center gap-unit-2xs px-unit-md py-unit-2xs rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-all cursor-pointer"
               >
-                <div className="flex items-center gap-3">
-                  <svg className="w-5 h-5 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                  <div>
-                    <div className="font-medium text-gray-900">Analytics</div>
-                    <div className="text-sm text-gray-500">View game statistics</div>
-                  </div>
-                </div>
+                <span>🪐 Hệ Mặt Trời & Vũ Trụ</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const input = document.getElementById('promptInput') as HTMLInputElement;
+                  if (input) input.value = 'Từ vựng Tiếng Anh IELTS: Môi Trường';
+                }}
+                className="inline-flex items-center gap-unit-2xs px-unit-md py-unit-2xs rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-all cursor-pointer"
+              >
+                <span>🇬🇧 English Vocabulary</span>
               </button>
             </div>
           </div>
-        </div>
 
-        {/* Role Badge */}
-        <div className="mt-8 text-center">
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-primary-100 text-primary-800">
-            Role: {user?.role}
-          </span>
+          {/* Quick Actions Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-unit-lg max-w-5xl mx-auto">
+            <button
+              onClick={() => navigate('/artifacts')}
+              className="bg-surface-container-lowest hover:bg-surface-container-low rounded-2xl p-unit-lg text-left transition-all shadow-md hover:shadow-lg hover:-translate-y-1"
+            >
+              <div className="w-12 h-12 rounded-xl bg-primary-fixed text-primary flex items-center justify-center mb-unit-sm">
+                <span className="material-symbols-outlined text-[24px]">folder_open</span>
+              </div>
+              <h3 className="font-rubik text-headline-sm text-on-surface mb-unit-2xs">Bài giảng của tôi</h3>
+              <p className="font-jakarta text-body-sm text-on-surface-variant">Quản lý và chỉnh sửa game đã tạo</p>
+            </button>
+
+            <button
+              onClick={() => navigate('/analytics')}
+              className="bg-surface-container-lowest hover:bg-surface-container-low rounded-2xl p-unit-lg text-left transition-all shadow-md hover:shadow-lg hover:-translate-y-1"
+            >
+              <div className="w-12 h-12 rounded-xl bg-tertiary-fixed text-tertiary flex items-center justify-center mb-unit-sm">
+                <span className="material-symbols-outlined text-[24px]">analytics</span>
+              </div>
+              <h3 className="font-rubik text-headline-sm text-on-surface mb-unit-2xs">Thống kê & Báo cáo</h3>
+              <p className="font-jakarta text-body-sm text-on-surface-variant">Xem hiệu quả học tập lớp</p>
+            </button>
+
+            <form onSubmit={handleJoinRoom} className="bg-surface-container-lowest rounded-2xl p-unit-lg">
+              <div className="w-12 h-12 rounded-xl bg-secondary-fixed text-secondary flex items-center justify-center mb-unit-sm">
+                <span className="material-symbols-outlined text-[24px]">login</span>
+              </div>
+              <h3 className="font-rubik text-headline-sm text-on-surface mb-unit-xs">Vào phòng chơi</h3>
+              <input
+                type="text"
+                value={roomCode}
+                onChange={(e) => setRoomCode(e.target.value)}
+                placeholder="Nhập mã PIN..."
+                className="w-full px-unit-md py-unit-sm bg-surface-container-low rounded-xl outline-none font-jakarta text-body-md text-on-surface placeholder:text-outline border-2 border-transparent focus:border-primary"
+              />
+            </form>
+          </div>
         </div>
       </main>
     </div>

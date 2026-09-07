@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api';
 import { websocketService } from '../../services/websocket';
 import { useAuth } from '../../context/AuthContext';
+import Button3D from '../../components/ui/Button3D';
+import Badge from '../../components/ui/Badge';
 import type { GameRoom, JoinRoomRequest, JoinRoomResponse } from '../../types';
 
 const PARTICIPANT_STORAGE_KEY = (roomCode: string) =>
@@ -206,38 +208,42 @@ export default function GameLobbyPage() {
   // Check if current user is the host
   const isHost = user && room && user.userId === room.hostUserId;
 
-  const getStatusColor = (status: string) => {
-    const colors: Record<string, string> = {
-      WAITING: 'bg-yellow-100 text-yellow-800',
-      PLAYING: 'bg-green-100 text-green-800',
-      FINISHED: 'bg-gray-100 text-gray-800',
+  const getArtifactTypeIcon = (type: string) => {
+    const icons: Record<string, string> = {
+      SPEED_QUIZ: 'bolt',
+      MATCHING_PAIR: 'link',
+      CROSSWORD: 'grid_on',
     };
-    return colors[status] || 'bg-gray-100 text-gray-800';
+    return icons[type] || 'sports_esports';
   };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+      <div className="min-h-screen bg-surface font-jakarta flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 mx-auto mb-unit-md rounded-full border-4 border-primary/30 border-t-primary animate-spin"></div>
+          <p className="text-body-md text-on-surface-variant">Đang tải phòng game...</p>
+        </div>
       </div>
     );
   }
 
   if (error && !room) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-50 flex items-center justify-center">
-        <div className="bg-white rounded-xl shadow-lg p-8 max-w-md w-full text-center">
-          <svg className="mx-auto h-16 w-16 text-red-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">Room Not Found</h2>
-          <p className="text-gray-600 mb-6">{error}</p>
-          <button
-            onClick={() => navigate('/')}
-            className="py-2 px-6 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 transition"
-          >
-            Go to Dashboard
-          </button>
+      <div className="min-h-screen bg-surface font-jakarta flex items-center justify-center p-4">
+        {/* Ambient background */}
+        <div className="fixed top-20 left-1/4 w-96 h-96 bg-error/5 rounded-full blur-3xl pointer-events-none -z-10"></div>
+        
+        <div className="bg-surface-container-lowest rounded-3xl shadow-xl p-unit-2xl max-w-md w-full text-center">
+          <div className="w-20 h-20 mx-auto mb-unit-md rounded-full bg-error-container flex items-center justify-center">
+            <span className="material-symbols-outlined text-error text-[40px]">error</span>
+          </div>
+          <h2 className="font-rubik text-headline-md text-on-surface mb-unit-sm">Không tìm thấy phòng</h2>
+          <p className="font-jakarta text-body-md text-on-surface-variant mb-unit-xl">{error}</p>
+          <Button3D variant="primary" size="lg" fullWidth onClick={() => navigate('/')}>
+            <span className="material-symbols-outlined text-[20px]">home</span>
+            Về trang chủ
+          </Button3D>
         </div>
       </div>
     );
@@ -245,179 +251,308 @@ export default function GameLobbyPage() {
 
   if (joinResponse) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-xl shadow-lg p-8 max-w-md w-full text-center">
-          <svg className="mx-auto h-16 w-16 text-green-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Welcome, {joinResponse.playerName}!</h2>
-          <p className="text-gray-600 mb-6">You have joined the game room successfully.</p>
+      <div className="min-h-screen bg-surface font-jakarta flex items-center justify-center p-4">
+        {/* Ambient background blobs */}
+        <div className="fixed -top-24 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
+        <div className="fixed top-1/2 -right-24 w-80 h-80 bg-secondary-container/20 rounded-full blur-3xl pointer-events-none -z-10"></div>
 
-          <div className="bg-gray-50 rounded-lg p-4 mb-6">
-            <p className="text-sm text-gray-500">Game</p>
-            <p className="text-lg font-semibold text-gray-900">{joinResponse.artifactTitle}</p>
-            <p className="text-xs text-gray-500 mt-1">Type: {joinResponse.artifactType}</p>
+        <div className="bg-surface-container-lowest rounded-3xl shadow-xl p-unit-2xl max-w-lg w-full">
+          {/* Success icon */}
+          <div className="text-center mb-unit-lg">
+            <div className="w-20 h-20 mx-auto mb-unit-md rounded-full bg-tertiary-fixed flex items-center justify-center shadow-3d-md shadow-[#005236]">
+              <span className="material-symbols-outlined text-tertiary text-[40px]">check_circle</span>
+            </div>
+            <h2 className="font-rubik text-headline-lg text-on-surface mb-unit-xs">
+              Chào mừng, {joinResponse.playerName}! 👋
+            </h2>
+            <p className="font-jakarta text-body-md text-on-surface-variant">
+              Bạn đã tham gia phòng thành công
+            </p>
           </div>
 
-          <div className="mb-6">
-            <p className="text-sm text-gray-500 mb-2">Waiting for the game to start...</p>
-            <div className="flex justify-center gap-2">
-              <div className="w-3 h-3 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '0s' }}></div>
-              <div className="w-3 h-3 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-              <div className="w-3 h-3 bg-primary-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+          {/* Game info card */}
+          <div className="bg-surface-container rounded-2xl p-unit-lg mb-unit-lg border border-surface-container-high">
+            <div className="flex items-start gap-unit-sm mb-unit-sm">
+              <div className="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center flex-shrink-0">
+                <span className="material-symbols-outlined text-primary text-[24px]">
+                  {getArtifactTypeIcon(joinResponse.artifactType)}
+                </span>
+              </div>
+              <div className="flex-1">
+                <p className="font-rubik text-headline-sm text-on-surface mb-unit-2xs">
+                  {joinResponse.artifactTitle}
+                </p>
+                <Badge variant="primary" size="sm">
+                  {joinResponse.artifactType.replace('_', ' ')}
+                </Badge>
+              </div>
             </div>
           </div>
 
-          <p className="text-sm text-gray-500">
-            Room code: <span className="font-mono font-bold text-primary-600">{joinResponse.roomCode}</span>
-          </p>
+          {/* Waiting animation */}
+          <div className="text-center mb-unit-lg">
+            <p className="font-jakarta text-body-md text-on-surface-variant mb-unit-md">
+              Đang chờ host bắt đầu game...
+            </p>
+            <div className="flex justify-center gap-unit-xs">
+              <div className="w-3 h-3 bg-primary rounded-full animate-bounce" style={{ animationDelay: '0s' }}></div>
+              <div className="w-3 h-3 bg-primary rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+              <div className="w-3 h-3 bg-primary rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+            </div>
+          </div>
 
-          {/* Show host controls if user is the host */}
+          {/* Room code badge */}
+          <div className="flex items-center justify-center gap-unit-sm mb-unit-lg">
+            <span className="font-jakarta text-body-sm text-on-surface-variant">Mã phòng:</span>
+            <Badge variant="primary" size="md">
+              <span className="material-symbols-outlined text-[16px]">tag</span>
+              <span className="font-mono tracking-wider">{joinResponse.roomCode}</span>
+            </Badge>
+          </div>
+
+          {/* Host controls */}
           {isHost && room && (
-            <div className="mt-6 pt-6 border-t border-gray-200">
-              <p className="text-sm text-gray-700 mb-4 font-semibold">Host Controls</p>
+            <div className="pt-unit-lg border-t border-surface-container-high">
+              <div className="flex items-center gap-unit-xs mb-unit-md">
+                <span className="material-symbols-outlined text-primary text-[20px]">admin_panel_settings</span>
+                <p className="font-rubik text-label-lg text-on-surface">Điều khiển Host</p>
+              </div>
+              
               {room.status === 'WAITING' && (
-                <button
+                <Button3D
+                  variant="tertiary"
+                  size="lg"
+                  fullWidth
                   onClick={handleStartGame}
                   disabled={isStarting}
-                  className="w-full py-3 px-4 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                  icon={<span className="material-symbols-outlined text-[20px]">play_arrow</span>}
                 >
-                  {isStarting ? 'Starting...' : 'Start Game'}
-                </button>
+                  {isStarting ? 'Đang bắt đầu...' : `Bắt đầu game (${room.participantCount || 0} người chơi)`}
+                </Button3D>
               )}
+              
               {room.status === 'PLAYING' && (
-                <button
+                <Button3D
+                  variant="secondary"
+                  size="lg"
+                  fullWidth
                   onClick={handleEndGame}
                   disabled={isEnding}
-                  className="w-full py-3 px-4 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                  icon={<span className="material-symbols-outlined text-[20px]">stop</span>}
                 >
-                  {isEnding ? 'Ending...' : 'End Game'}
-                </button>
+                  {isEnding ? 'Đang kết thúc...' : 'Kết thúc game'}
+                </Button3D>
               )}
             </div>
           )}
+
+          {/* Exit button */}
+          <button
+            onClick={() => navigate('/')}
+            className="w-full mt-unit-md py-unit-sm text-center font-jakarta text-body-sm text-on-surface-variant hover:text-on-surface transition"
+          >
+            Rời phòng
+          </button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-lg p-8 max-w-md w-full">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-primary-600 mb-2">EduArtifact</h1>
-          <p className="text-gray-600">Join the Game</p>
+    <div className="min-h-screen bg-surface font-jakarta flex items-center justify-center p-4">
+      {/* Ambient background blobs */}
+      <div className="fixed -top-24 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
+      <div className="fixed top-1/2 -right-24 w-80 h-80 bg-secondary-container/20 rounded-full blur-3xl pointer-events-none -z-10"></div>
+
+      <div className="bg-surface-container-lowest rounded-3xl shadow-xl p-unit-2xl max-w-lg w-full">
+        {/* Header with logo */}
+        <div className="text-center mb-unit-xl">
+          <div className="inline-flex items-center gap-unit-sm mb-unit-md">
+            <div className="w-14 h-14 rounded-2xl bg-primary flex items-center justify-center shadow-3d-md shadow-primary-dark">
+              <span className="material-symbols-outlined text-on-primary text-[32px]">sports_esports</span>
+            </div>
+            <div className="flex flex-col leading-tight text-left">
+              <span className="font-rubik text-2xl font-bold text-primary tracking-tight">EduArtifact</span>
+              <span className="font-rubik text-xs font-extrabold uppercase tracking-wider text-secondary">Play Arena</span>
+            </div>
+          </div>
+          
+          <h1 className="font-rubik text-headline-lg text-on-surface tracking-tight mb-unit-xs">
+            Tham gia phòng chơi
+          </h1>
+          <p className="font-jakarta text-body-md text-on-surface-variant">
+            Nhập tên của bạn để bắt đầu
+          </p>
         </div>
 
+        {/* Room info card */}
         {room && (
-          <div className="mb-6 p-4 bg-gray-50 rounded-lg">
-            <div className="flex justify-between items-center mb-2">
-              <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(room.status)}`}>
-                {room.status === 'WAITING' ? 'Waiting' : room.status === 'PLAYING' ? 'Playing' : 'Finished'}
-              </span>
-              <span className="text-2xl font-mono font-bold text-primary-600">{room.roomCode}</span>
+          <div className="bg-surface-container rounded-2xl p-unit-lg mb-unit-lg border border-surface-container-high">
+            <div className="flex items-start justify-between mb-unit-sm">
+              <Badge 
+                variant={room.status === 'WAITING' ? 'neutral' : room.status === 'PLAYING' ? 'tertiary' : 'neutral'}
+                icon={<span className="material-symbols-outlined text-[16px]">
+                  {room.status === 'WAITING' ? 'schedule' : room.status === 'PLAYING' ? 'play_arrow' : 'check_circle'}
+                </span>}
+              >
+                {room.status === 'WAITING' ? 'Đang chờ' : room.status === 'PLAYING' ? 'Đang chơi' : 'Đã kết thúc'}
+              </Badge>
+              
+              <Badge variant="primary" size="sm">
+                <span className="material-symbols-outlined text-[14px]">tag</span>
+                <span className="font-mono tracking-wider">{room.roomCode}</span>
+              </Badge>
             </div>
-            <h2 className="text-xl font-semibold text-gray-900">{room.artifactTitle}</h2>
-            <p className="text-sm text-gray-500 mt-1">Type: {room.artifactType}</p>
+            
+            <div className="flex items-start gap-unit-sm">
+              <div className="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center flex-shrink-0">
+                <span className="material-symbols-outlined text-primary text-[24px]">
+                  {getArtifactTypeIcon(room.artifactType)}
+                </span>
+              </div>
+              <div className="flex-1">
+                <h2 className="font-rubik text-headline-sm text-on-surface mb-unit-2xs">
+                  {room.artifactTitle}
+                </h2>
+                <p className="font-jakarta text-body-sm text-on-surface-variant">
+                  {room.artifactType.replace('_', ' ')}
+                </p>
+              </div>
+            </div>
+            
             {room.participantCount > 0 && (
-              <p className="text-sm text-gray-600 mt-2">
-                {room.participantCount} {room.participantCount === 1 ? 'player' : 'players'} waiting
+              <div className="mt-unit-sm pt-unit-sm border-t border-surface-container-high">
+                <div className="flex items-center gap-unit-xs text-on-surface-variant">
+                  <span className="material-symbols-outlined text-[18px]">group</span>
+                  <span className="font-jakarta text-body-sm">
+                    {room.participantCount} người đang chờ
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Error message */}
+        {error && (
+          <div className="mb-unit-lg bg-error-container border-2 border-error text-error px-unit-md py-unit-sm rounded-xl font-jakarta text-body-sm">
+            {error}
+          </div>
+        )}
+
+        {/* Host controls card */}
+        {isHost && room && (
+          <div className="mb-unit-lg p-unit-lg bg-primary-fixed/30 border border-primary-fixed rounded-2xl">
+            <div className="flex items-center gap-unit-xs mb-unit-md">
+              <span className="material-symbols-outlined text-primary text-[20px]">admin_panel_settings</span>
+              <p className="font-rubik text-label-lg text-on-primary-container">Điều khiển Host</p>
+            </div>
+            
+            {room.status === 'WAITING' && (
+              <Button3D
+                variant="tertiary"
+                size="lg"
+                fullWidth
+                onClick={handleStartGame}
+                disabled={isStarting || room.participantCount === 0}
+                icon={<span className="material-symbols-outlined text-[20px]">play_arrow</span>}
+              >
+                {isStarting ? 'Đang bắt đầu...' : `Bắt đầu game`}
+              </Button3D>
+            )}
+            
+            {room.status === 'PLAYING' && (
+              <div className="space-y-unit-sm">
+                <Button3D
+                  variant="secondary"
+                  size="lg"
+                  fullWidth
+                  onClick={handleEndGame}
+                  disabled={isEnding}
+                  icon={<span className="material-symbols-outlined text-[20px]">stop</span>}
+                >
+                  {isEnding ? 'Đang kết thúc...' : 'Kết thúc game'}
+                </Button3D>
+                
+                <button
+                  onClick={handleExportResults}
+                  className="w-full py-unit-sm px-unit-md rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-rubik text-label-md font-bold transition-all flex items-center justify-center gap-unit-xs"
+                >
+                  <span className="material-symbols-outlined text-[18px]">download</span>
+                  Export kết quả (Excel)
+                </button>
+              </div>
+            )}
+            
+            {(room.status === 'FINISHED') && (
+              <button
+                onClick={handleExportResults}
+                className="w-full py-unit-sm px-unit-md rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-rubik text-label-md font-bold transition-all flex items-center justify-center gap-unit-xs"
+              >
+                <span className="material-symbols-outlined text-[18px]">download</span>
+                Export kết quả (Excel)
+              </button>
+            )}
+            
+            {room.status === 'WAITING' && room.participantCount === 0 && (
+              <p className="text-body-sm text-on-primary-container/70 mt-unit-sm text-center">
+                Chờ người chơi tham gia...
               </p>
             )}
           </div>
         )}
 
-        {error && (
-          <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-            {error}
-          </div>
-        )}
-
-        {/* Host controls - Show if user is logged in and is the host */}
-        {isHost && room && (
-          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <p className="text-sm font-semibold text-blue-900 mb-3 flex items-center gap-2">
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-3a2 2 0 11-4 0 2 2 0 014 0zm-2 4a5 5 0 00-4.546 2.916A5.986 5.986 0 0010 16a5.986 5.986 0 004.546-2.084A5 5 0 0010 11z" clipRule="evenodd" />
-              </svg>
-              Host Controls
-            </p>
-            {room.status === 'WAITING' && (
-              <button
-                onClick={handleStartGame}
-                disabled={isStarting || room.participantCount === 0}
-                className="w-full py-3 px-4 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
-              >
-                {isStarting ? 'Starting...' : 'Start Game'}
-              </button>
-            )}
-            {room.status === 'PLAYING' && (
-              <button
-                onClick={handleEndGame}
-                disabled={isEnding}
-                className="w-full py-3 px-4 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
-              >
-                {isEnding ? 'Ending...' : 'End Game'}
-              </button>
-            )}
-            {(room.status === 'PLAYING' || room.status === 'FINISHED') && (
-              <button
-                onClick={handleExportResults}
-                className="w-full mt-3 py-3 px-4 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition flex items-center justify-center gap-2"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                Export Results to Excel
-              </button>
-            )}
-            {room.status === 'WAITING' && room.participantCount === 0 && (
-              <p className="text-xs text-blue-700 mt-2">Waiting for players to join...</p>
-            )}
-          </div>
-        )}
-
-        {/* Join form - Show only if not host or if host wants to participate */}
+        {/* Join form - Show only if not host */}
         {!isHost && (
-          <form onSubmit={handleJoinRoom}>
-            <div className="mb-6">
-              <label htmlFor="playerName" className="block text-sm font-medium text-gray-700 mb-2">
-                Enter your name
+          <form onSubmit={handleJoinRoom} className="space-y-unit-lg">
+            <div>
+              <label htmlFor="playerName" className="block font-rubik text-label-lg font-bold text-on-surface mb-unit-sm">
+                Tên của bạn
               </label>
-              <input
-                id="playerName"
-                type="text"
-                required
-                value={playerName}
-                onChange={(e) => setPlayerName(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-center text-lg"
-                placeholder="Your name"
-                minLength={2}
-                maxLength={50}
-              />
+              <div className="relative">
+                <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline text-[20px]">
+                  person
+                </span>
+                <input
+                  id="playerName"
+                  type="text"
+                  required
+                  value={playerName}
+                  onChange={(e) => setPlayerName(e.target.value)}
+                  className="w-full pl-12 pr-unit-md py-unit-md bg-surface-container-low hover:border-primary/50 focus:bg-surface-container-lowest focus:border-primary focus:ring-4 focus:ring-primary/20 rounded-xl text-on-surface placeholder:text-outline font-jakarta text-body-md border-2 border-outline-variant/70 outline-none transition-all"
+                  placeholder="Nhập tên của bạn"
+                  minLength={2}
+                  maxLength={50}
+                />
+              </div>
             </div>
 
-            <button
+            <Button3D
+              variant="primary"
+              size="lg"
+              fullWidth
               type="submit"
               disabled={isJoining || room?.status === 'FINISHED'}
-              className="w-full py-3 px-4 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              icon={<span className="material-symbols-outlined text-[20px]">login</span>}
             >
-              {isJoining ? 'Joining...' : 'Join Game'}
-            </button>
+              {isJoining ? 'Đang tham gia...' : 'Tham gia game'}
+            </Button3D>
           </form>
         )}
 
         {isHost && (
-          <div className="text-center text-sm text-gray-600 mb-4">
-            You are the host of this game room
+          <div className="text-center font-jakarta text-body-sm text-on-surface-variant mb-unit-md">
+            Bạn là host của phòng này
           </div>
         )}
 
+        {/* Back button */}
         <button
           onClick={() => navigate('/')}
-          className="w-full mt-4 py-2 px-4 text-gray-600 hover:text-gray-900 transition"
+          className="w-full mt-unit-md py-unit-sm text-center font-jakarta text-body-sm text-on-surface-variant hover:text-on-surface transition flex items-center justify-center gap-unit-xs"
         >
-          Back to Home
+          <span className="material-symbols-outlined text-[18px]">arrow_back</span>
+          Về trang chủ
         </button>
       </div>
     </div>

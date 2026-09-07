@@ -458,4 +458,111 @@ public class ExportServiceImpl implements ExportService {
         style.setAlignment(HorizontalAlignment.CENTER);
         return style;
     }
+
+    @Override
+    public byte[] generateArtifactAnalysisExcel(
+            com.fabulous.edu_minigame.entity.GameArtifact artifact,
+            List<com.fabulous.edu_minigame.dto.GameSessionHistoryDTO> sessions,
+            List<com.fabulous.edu_minigame.dto.QuestionAnalysisDTO> questionAnalysis) {
+        
+        log.info("Generating artifact analysis Excel for: {}", artifact.getTitle());
+
+        try {
+            Workbook workbook = new XSSFWorkbook();
+            CellStyle headerStyle = createHeaderStyle(workbook);
+            CellStyle dataStyle = createDataStyle(workbook);
+            CellStyle titleStyle = createTitleStyle(workbook);
+
+            // Sheet 1: Overview
+            Sheet overviewSheet = workbook.createSheet("Overview");
+            int rowNum = 0;
+            
+            Row titleRow = overviewSheet.createRow(rowNum++);
+            Cell titleCell = titleRow.createCell(0);
+            titleCell.setCellValue("ARTIFACT ANALYSIS REPORT");
+            titleCell.setCellStyle(titleStyle);
+            rowNum++;
+
+            createDataRow(overviewSheet, rowNum++, "Artifact Title:", artifact.getTitle(), headerStyle, dataStyle);
+            createDataRow(overviewSheet, rowNum++, "Game Type:", artifact.getArtifactType(), headerStyle, dataStyle);
+            createDataRow(overviewSheet, rowNum++, "Total Sessions:", String.valueOf(sessions.size()), headerStyle, dataStyle);
+            
+            double avgScore = sessions.stream()
+                    .filter(s -> s.getAverageScore() != null)
+                    .mapToDouble(com.fabulous.edu_minigame.dto.GameSessionHistoryDTO::getAverageScore)
+                    .average()
+                    .orElse(0.0);
+            createDataRow(overviewSheet, rowNum++, "Overall Avg Score:", String.format("%.2f", avgScore), headerStyle, dataStyle);
+
+            overviewSheet.autoSizeColumn(0);
+            overviewSheet.autoSizeColumn(1);
+
+            // Sheet 2: Sessions
+            Sheet sessionsSheet = workbook.createSheet("Sessions");
+            Row sessionsHeaderRow = sessionsSheet.createRow(0);
+            String[] sessionsHeaders = {"Room Code", "Created At", "Participants", "Avg Score", "Status"};
+            for (int i = 0; i < sessionsHeaders.length; i++) {
+                Cell cell = sessionsHeaderRow.createCell(i);
+                cell.setCellValue(sessionsHeaders[i]);
+                cell.setCellStyle(headerStyle);
+            }
+
+            int sessionsRowNum = 1;
+            for (com.fabulous.edu_minigame.dto.GameSessionHistoryDTO session : sessions) {
+                Row row = sessionsSheet.createRow(sessionsRowNum++);
+                row.createCell(0).setCellValue(session.getRoomCode());
+                row.createCell(1).setCellValue(session.getCreatedAt().format(DATE_FORMATTER));
+                row.createCell(2).setCellValue(session.getParticipantCount());
+                row.createCell(3).setCellValue(session.getAverageScore() != null ? session.getAverageScore() : 0.0);
+                row.createCell(4).setCellValue(session.getHasEnded() ? "Ended" : (session.getHasStarted() ? "Started" : "Waiting"));
+
+                for (int i = 0; i < 5; i++) {
+                    row.getCell(i).setCellStyle(dataStyle);
+                }
+            }
+
+            for (int i = 0; i < sessionsHeaders.length; i++) {
+                sessionsSheet.autoSizeColumn(i);
+            }
+
+            // Sheet 3: Question Analysis
+            if (!questionAnalysis.isEmpty()) {
+                Sheet qaSheet = workbook.createSheet("Question Analysis");
+                Row qaHeaderRow = qaSheet.createRow(0);
+                String[] qaHeaders = {"Q#", "Question Text", "Correct Rate", "Total Answers"};
+                for (int i = 0; i < qaHeaders.length; i++) {
+                    Cell cell = qaHeaderRow.createCell(i);
+                    cell.setCellValue(qaHeaders[i]);
+                    cell.setCellStyle(headerStyle);
+                }
+
+                int qaRowNum = 1;
+                for (com.fabulous.edu_minigame.dto.QuestionAnalysisDTO qa : questionAnalysis) {
+                    Row row = qaSheet.createRow(qaRowNum++);
+                    row.createCell(0).setCellValue(qa.getQuestionIndex() + 1);
+                    row.createCell(1).setCellValue(qa.getQuestionText());
+                    row.createCell(2).setCellValue(String.format("%.1f%%", qa.getCorrectRate() * 100));
+                    row.createCell(3).setCellValue(qa.getTotalAnswers());
+
+                    for (int i = 0; i < 4; i++) {
+                        row.getCell(i).setCellStyle(dataStyle);
+                    }
+                }
+
+                for (int i = 0; i < qaHeaders.length; i++) {
+                    qaSheet.autoSizeColumn(i);
+                }
+            }
+
+            // Write to byte array
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            workbook.write(out);
+            workbook.close();
+
+            return out.toByteArray();
+        } catch (Exception e) {
+            log.error("Error generating artifact analysis Excel", e);
+            throw new RuntimeException("Failed to generate Excel report", e);
+        }
+    }
 }

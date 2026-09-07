@@ -1,125 +1,111 @@
 package com.fabulous.edu_minigame.controller;
 
+import com.fabulous.edu_minigame.dto.*;
 import com.fabulous.edu_minigame.dto.Response.ApiResponse;
-import com.fabulous.edu_minigame.dto.Response.DashboardStatsResponse;
-import com.fabulous.edu_minigame.dto.Response.GameSessionHistoryResponse;
-import com.fabulous.edu_minigame.dto.Response.QuestionAnalysisResponse;
-import com.fabulous.edu_minigame.entity.User;
 import com.fabulous.edu_minigame.service.AnalyticsService;
-import com.fabulous.edu_minigame.service.ExportService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.io.IOException;
 import java.util.List;
-import java.util.UUID;
+import java.util.Map;
 
 /**
- * Controller xu ly cac yeu cau analytics cho giao vien.
- * Cung cap dashboard stats, game session history, va question analysis.
+ * Controller xử lý các API Analytics & Reporting
+ * - Dashboard statistics (tổng quan giáo viên)
+ * - Session history (lịch sử phòng chơi)
+ * - Question-level analysis (phân tích từng câu hỏi)
+ * - Export Excel/PDF
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/analytics")
 @RequiredArgsConstructor
-@Slf4j
 public class AnalyticsController {
 
     private final AnalyticsService analyticsService;
-    private final ExportService exportService;
 
     /**
      * GET /api/analytics/dashboard
-     * Lay thong ke tong quan cho dashboard cua giao vien.
+     * Lấy tổng quan thống kê của giáo viên (dashboard)
      */
     @GetMapping("/dashboard")
-    public ResponseEntity<ApiResponse<DashboardStatsResponse>> getDashboardStats(
-            Authentication authentication
-    ) {
-        log.info("Yeu cau lay dashboard stats tu user: {}", authentication.getName());
+    public ResponseEntity<ApiResponse<DashboardStatsDTO>> getDashboardStats(Authentication auth) {
+        log.info("[Analytics] Getting dashboard stats for user: {}", auth.getName());
         
-        User currentUser = (User) authentication.getPrincipal();
-        DashboardStatsResponse stats = analyticsService.getDashboardStats(currentUser.getId());
+        // auth.getName() returns username/email, need to get user ID
+        DashboardStatsDTO stats = analyticsService.getDashboardStatsByUsername(auth.getName());
         
-        return ResponseEntity.ok(ApiResponse.success("Lay thong ke dashboard thanh cong", stats));
+        return ResponseEntity.ok(ApiResponse.success("Dashboard stats retrieved successfully", stats));
     }
 
     /**
      * GET /api/analytics/sessions
-     * Lay lich su cac game session cua giao vien.
+     * Lấy lịch sử các phiên chơi (game sessions) của giáo viên
      */
     @GetMapping("/sessions")
-    public ResponseEntity<ApiResponse<List<GameSessionHistoryResponse>>> getGameSessionHistory(
-            Authentication authentication
-    ) {
-        log.info("Yeu cau lay lich su session tu user: {}", authentication.getName());
+    public ResponseEntity<ApiResponse<List<GameSessionHistoryDTO>>> getSessionHistory(Authentication auth) {
+        log.info("[Analytics] Getting session history for user: {}", auth.getName());
         
-        User currentUser = (User) authentication.getPrincipal();
-        List<GameSessionHistoryResponse> history = analyticsService.getGameSessionHistory(currentUser.getId());
+        List<GameSessionHistoryDTO> history = analyticsService.getSessionHistoryByUsername(auth.getName());
         
-        return ResponseEntity.ok(ApiResponse.success(
-                "Lay lich su session thanh cong", 
-                history
-        ));
+        return ResponseEntity.ok(ApiResponse.success("Session history retrieved successfully", history));
     }
 
     /**
      * GET /api/analytics/artifacts/{artifactId}/questions
-     * Phan tich cau hoi kho cua mot artifact cu the.
+     * Phân tích chi tiết từng câu hỏi của một artifact
+     * - Tỷ lệ trả lời đúng
+     * - Phân bố câu trả lời
      */
     @GetMapping("/artifacts/{artifactId}/questions")
-    public ResponseEntity<ApiResponse<List<QuestionAnalysisResponse>>> getQuestionAnalysis(
-            @PathVariable UUID artifactId,
-            Authentication authentication
-    ) {
-        log.info("Yeu cau phan tich cau hoi cho artifact {}", artifactId);
+    public ResponseEntity<ApiResponse<List<QuestionAnalysisDTO>>> getQuestionAnalysis(
+            @PathVariable String artifactId,
+            Authentication auth) {
+        log.info("[Analytics] Getting question analysis for artifact: {}, user: {}", 
+                artifactId, auth.getName());
         
-        User currentUser = (User) authentication.getPrincipal();
-        List<QuestionAnalysisResponse> analysis = analyticsService.getDifficultQuestions(
-                artifactId, 
-                currentUser.getId()
-        );
+        List<QuestionAnalysisDTO> analysis = analyticsService.getQuestionAnalysisByUsername(
+                artifactId, auth.getName());
         
-        return ResponseEntity.ok(ApiResponse.success(
-                "Phan tich cau hoi thanh cong", 
-                analysis
-        ));
+        return ResponseEntity.ok(ApiResponse.success("Question analysis retrieved successfully", analysis));
     }
 
     /**
-     * GET /api/analytics/artifacts/{artifactId}/export
-     * Export artifact analysis to Excel file.
-     * Chi giao vien (owner) moi co quyen export.
+     * GET /api/analytics/artifacts/{artifactId}/export/excel
+     * Xuất báo cáo Excel cho một artifact
      */
-    @GetMapping("/artifacts/{artifactId}/export")
-    public ResponseEntity<byte[]> exportArtifactAnalysis(
-            @PathVariable UUID artifactId,
-            Authentication authentication
-    ) {
-        log.info("Yeu cau export phan tich artifact - artifactId={}", artifactId);
+    @GetMapping("/artifacts/{artifactId}/export/excel")
+    public ResponseEntity<byte[]> exportArtifactAnalysisExcel(
+            @PathVariable String artifactId,
+            Authentication auth) {
+        log.info("[Analytics] Exporting Excel for artifact: {}, user: {}", 
+                artifactId, auth.getName());
         
-        User currentUser = (User) authentication.getPrincipal();
+        byte[] excelData = analyticsService.exportArtifactAnalysisExcelByUsername(
+                artifactId, auth.getName());
         
-        try {
-            byte[] excelFile = exportService.exportArtifactAnalysis(artifactId, currentUser.getId());
-            
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
-            headers.setContentDispositionFormData("attachment", "artifact_" + artifactId + "_analysis.xlsx");
-            headers.setContentLength(excelFile.length);
-            
-            log.info("Export thanh cong artifact {} - file size: {} bytes", artifactId, excelFile.length);
-            return ResponseEntity.ok()
-                    .headers(headers)
-                    .body(excelFile);
-                    
-        } catch (IOException e) {
-            log.error("Loi khi export artifact ", artifactId, e);
-            return ResponseEntity.internalServerError().build();
-        }
+        return ResponseEntity.ok()
+                .header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .header("Content-Disposition", "attachment; filename=artifact_" + artifactId + "_analysis.xlsx")
+                .body(excelData);
+    }
+
+    /**
+     * GET /api/analytics/rooms/{roomCode}/leaderboard-history
+     * Lấy lịch sử leaderboard theo thời gian (để vẽ biểu đồ realtime)
+     */
+    @GetMapping("/rooms/{roomCode}/leaderboard-history")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getLeaderboardHistory(
+            @PathVariable String roomCode,
+            Authentication auth) {
+        log.info("[Analytics] Getting leaderboard history for room: {}", roomCode);
+        
+        List<Map<String, Object>> history = analyticsService.getLeaderboardHistory(roomCode);
+        
+        return ResponseEntity.ok(ApiResponse.success("Leaderboard history retrieved successfully", history));
     }
 }

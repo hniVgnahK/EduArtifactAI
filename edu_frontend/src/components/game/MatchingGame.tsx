@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiService } from '../../services/api';
 import { websocketService } from '../../services/websocket';
+import Badge from '../ui/Badge';
 import type { MatchingPair, Leaderboard } from '../../types';
 import LeaderboardComponent from './Leaderboard';
 
@@ -234,10 +235,10 @@ export default function MatchingGame({
   // Loading state
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-secondary-50 to-primary-50 flex items-center justify-center">
+      <div className="min-h-screen bg-surface font-jakarta flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-secondary-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Dang tai tro choi...</p>
+          <div className="w-16 h-16 mx-auto mb-unit-md rounded-full border-4 border-secondary-container/30 border-t-secondary-container animate-spin"></div>
+          <p className="text-body-md text-on-surface-variant">Đang tải trò chơi...</p>
         </div>
       </div>
     );
@@ -246,15 +247,18 @@ export default function MatchingGame({
   // Error state
   if (error) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-secondary-50 to-primary-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-xl shadow-lg p-8 max-w-md w-full text-center">
-          <h2 className="text-xl font-semibold text-red-600 mb-4">Loi</h2>
-          <p className="text-gray-600 mb-6">{error}</p>
+      <div className="min-h-screen bg-surface font-jakarta flex items-center justify-center p-4">
+        <div className="bg-surface-container-lowest rounded-3xl shadow-xl p-unit-2xl max-w-md w-full text-center">
+          <div className="w-20 h-20 mx-auto mb-unit-md rounded-full bg-error-container flex items-center justify-center">
+            <span className="material-symbols-outlined text-error text-[40px]">error</span>
+          </div>
+          <h2 className="font-rubik text-headline-md text-on-surface mb-unit-sm">Lỗi</h2>
+          <p className="font-jakarta text-body-md text-on-surface-variant mb-unit-xl">{error}</p>
           <button
             onClick={onExit}
-            className="py-2 px-6 bg-secondary-600 text-white font-medium rounded-lg hover:bg-secondary-700 transition"
+            className="py-unit-sm px-unit-xl bg-secondary-container text-on-secondary font-rubik font-bold rounded-2xl hover:bg-secondary transition"
           >
-            Thoat
+            Thoát game
           </button>
         </div>
       </div>
@@ -264,29 +268,39 @@ export default function MatchingGame({
   // Game Over - Show leaderboard
   if (isGameOver) {
     const finalScore = score + Math.floor((timeLeft / timeLimit) * TIME_BONUS_MAX);
+    const streak = matchedPairs.length;
 
     return (
-      <div className="min-h-screen bg-gradient-to-br from-secondary-50 to-primary-50 p-4">
-        <div className="max-w-2xl mx-auto pt-8">
-          <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold text-gray-900 mb-2">Game Over!</h1>
-            <div className="flex justify-center gap-8 text-lg">
-              <div>
-                <span className="text-gray-600">Score: </span>
-                <span className="font-bold text-secondary-600">{finalScore}</span>
-              </div>
-              <div>
-                <span className="text-gray-600">Matches: </span>
-                <span className="font-bold text-primary-600">
-                  {matchedPairs.length}/{allPairs.length}
-                </span>
-              </div>
+      <div className="min-h-screen bg-surface font-jakarta p-4">
+        <div className="max-w-2xl mx-auto pt-unit-xl">
+          <div className="text-center mb-unit-2xl">
+            <div className="inline-block mb-unit-md">
+              <div className="text-8xl animate-bounce">🎯</div>
+            </div>
+            <h1 className="font-rubik text-headline-xl text-on-surface mb-unit-sm">
+              Hoàn thành!
+            </h1>
+            <div className="flex items-center justify-center gap-unit-md flex-wrap">
+              <Badge variant="primary" size="md">
+                <span className="material-symbols-outlined text-[18px]">star</span>
+                <span className="font-rubik text-headline-sm">{finalScore} điểm</span>
+              </Badge>
+              <Badge variant="tertiary" size="md">
+                <span className="material-symbols-outlined text-[18px]">link</span>
+                <span className="font-rubik text-headline-sm">{matchedPairs.length}/{allPairs.length}</span>
+              </Badge>
+              {streak > 2 && (
+                <Badge variant="secondary" size="md">
+                  <span>🔥</span>
+                  <span className="font-rubik text-headline-sm">{streak} streak</span>
+                </Badge>
+              )}
             </div>
           </div>
 
           {isLoadingLeaderboard ? (
             <div className="text-center py-12">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-secondary-600 mx-auto"></div>
+              <div className="w-16 h-16 mx-auto rounded-full border-4 border-primary/30 border-t-primary animate-spin"></div>
             </div>
           ) : leaderboard ? (
             <LeaderboardComponent
@@ -294,15 +308,17 @@ export default function MatchingGame({
               currentParticipantName={playerName}
             />
           ) : (
-            <div className="text-center text-gray-500">Khong the tai bang xep hang.</div>
+            <div className="text-center font-jakarta text-body-md text-on-surface-variant">
+              Không thể tải bảng xếp hạng.
+            </div>
           )}
 
-          <div className="text-center mt-8">
+          <div className="text-center mt-unit-xl">
             <button
               onClick={onExit}
-              className="py-3 px-8 bg-secondary-600 text-white font-medium rounded-lg hover:bg-secondary-700 transition"
+              className="py-unit-md px-unit-2xl bg-secondary-container text-on-secondary font-rubik text-label-lg font-bold rounded-2xl hover:bg-secondary shadow-3d-md shadow-[#8c0053] hover:-translate-y-0.5 active:translate-y-1 active:shadow-none transition-all ease-bouncy"
             >
-              Thoat game
+              Thoát game
             </button>
           </div>
         </div>
@@ -311,79 +327,85 @@ export default function MatchingGame({
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-secondary-50 to-primary-50 p-4">
-      <div className="max-w-4xl mx-auto pt-4">
+    <div className="min-h-screen bg-surface font-jakarta p-4">
+      {/* Ambient background */}
+      <div className="fixed -top-24 right-1/4 w-96 h-96 bg-secondary-container/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
+      <div className="fixed bottom-0 left-1/4 w-80 h-80 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
+
+      <div className="max-w-5xl mx-auto pt-unit-md pb-unit-xl">
         {/* Header */}
-        <div className="text-center mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">{gameTitle}</h1>
-          <p className="text-sm text-gray-500">
-            Playing as <span className="font-semibold">{playerName}</span>
-          </p>
+        <div className="text-center mb-unit-lg">
+          <h1 className="font-rubik text-headline-md text-on-surface mb-unit-xs">
+            {gameTitle}
+          </h1>
+          <div className="flex items-center justify-center gap-unit-sm flex-wrap">
+            <Badge variant="neutral" size="sm">
+              <span className="material-symbols-outlined text-[14px]">person</span>
+              {playerName}
+            </Badge>
+            <Badge variant="primary" size="sm">
+              <span className="material-symbols-outlined text-[14px]">star</span>
+              {score} điểm
+            </Badge>
+            <Badge variant={timeLeft <= 10 ? 'secondary' : 'neutral'} size="sm">
+              <span className="material-symbols-outlined text-[14px]">schedule</span>
+              {formatTime(timeLeft)}
+            </Badge>
+          </div>
         </div>
 
-        {/* Stats Bar */}
-        <div className="bg-white rounded-xl shadow-lg p-4 mb-6">
-          <div className="grid grid-cols-4 gap-4 text-center">
-            <div>
-              <p className="text-sm text-gray-500">Time Left</p>
-              <p
-                className={`text-2xl font-bold tabular-nums ${
-                  timeLeft <= 10 ? 'text-red-500 animate-pulse' : 'text-secondary-600'
-                }`}
-              >
-                {formatTime(timeLeft)}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-500">Score</p>
-              <p className="text-2xl font-bold text-primary-600">{score}</p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-500">Matches</p>
-              <p className="text-2xl font-bold text-gray-900">
-                {matchedPairs.length}/{allPairs.length}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-500">Attempts</p>
-              <p className="text-2xl font-bold text-gray-600">{attempts}</p>
-            </div>
+        {/* Progress card */}
+        <div className="bg-surface-container-lowest rounded-2xl p-unit-lg mb-unit-lg shadow-md border border-surface-container-high">
+          <div className="flex items-center justify-between mb-unit-sm">
+            <span className="font-jakarta text-body-sm text-on-surface-variant">
+              Tiến độ: {matchedPairs.length}/{allPairs.length}
+            </span>
+            <span className="font-jakarta text-body-sm text-on-surface-variant">
+              Lượt thử: {attempts}
+            </span>
           </div>
-
-          {/* Progress Bar */}
-          <div className="mt-4">
-            <div className="w-full bg-gray-200 rounded-full h-2">
-              <div
-                className="bg-secondary-500 h-2 rounded-full transition-all duration-500"
-                style={{ width: `${(matchedPairs.length / allPairs.length) * 100}%` }}
-              />
-            </div>
+          <div className="w-full bg-surface-container rounded-full h-3">
+            <div
+              className="bg-gradient-to-r from-secondary-container to-secondary h-3 rounded-full transition-all duration-500"
+              style={{ width: `${(matchedPairs.length / allPairs.length) * 100}%` }}
+            />
           </div>
         </div>
 
         {/* Match Status */}
-        {selectedTermId !== null && (
-          <div
-            className={`mb-4 p-3 rounded-lg text-center transition-all ${
-              lastMatchCorrect === true
-                ? 'bg-green-100 text-green-700'
-                : lastMatchCorrect === false
-                  ? 'bg-red-100 text-red-700'
-                  : 'bg-blue-100 text-blue-700'
-            }`}
-          >
-            {lastMatchCorrect === true && 'Dung roi! +10 diem'}
-            {lastMatchCorrect === false && 'Sai roi! Thu lai'}
-            {lastMatchCorrect === null && 'Chon mot dinh nghia de ghep'}
+        {selectedTermId !== null && lastMatchCorrect === null && (
+          <div className="mb-unit-md p-unit-md rounded-xl text-center bg-primary-fixed border-2 border-primary">
+            <p className="font-jakarta text-body-md text-on-primary-container">
+              👉 Chọn một định nghĩa để ghép
+            </p>
+          </div>
+        )}
+        
+        {lastMatchCorrect === true && (
+          <div className="mb-unit-md p-unit-md rounded-xl text-center bg-tertiary-fixed border-2 border-tertiary animate-bounce">
+            <p className="font-jakarta text-body-md text-tertiary font-bold">
+              ✓ Đúng rồi! +{POINTS_CORRECT} điểm
+            </p>
+          </div>
+        )}
+        
+        {lastMatchCorrect === false && (
+          <div className="mb-unit-md p-unit-md rounded-xl text-center bg-error-container border-2 border-error animate-shake">
+            <p className="font-jakarta text-body-md text-error font-bold">
+              ✗ Sai rồi! Thử lại nhé
+            </p>
           </div>
         )}
 
         {/* Game Board */}
-        <div className="grid md:grid-cols-2 gap-6">
+        <div className="grid md:grid-cols-2 gap-unit-lg mb-unit-lg">
           {/* Terms Column */}
-          <div className="bg-white rounded-xl shadow-lg p-4">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4 text-center">Thuật ngữ</h2>
-            <div className="space-y-2">
+          <div className="bg-surface-container-lowest rounded-2xl p-unit-lg shadow-md border border-surface-container-high">
+            <h2 className="font-rubik text-headline-sm text-on-surface mb-unit-md flex items-center gap-unit-xs">
+              <span className="material-symbols-outlined text-[24px] text-secondary-container">label</span>
+              Thuật ngữ
+            </h2>
+            <div className="space-y-unit-sm">
               {shuffledTerms.map((pair) => {
                 const isMatched = matchedPairs.some((m) => m.id === pair.id);
                 const isSelected = selectedTermId === pair.id;
@@ -396,13 +418,15 @@ export default function MatchingGame({
                     key={pair.id}
                     onClick={() => handleTermClick(pair.id)}
                     disabled={isGameOver}
-                    className={`w-full p-3 rounded-lg text-left transition-all ${
-                      isSelected
-                        ? 'bg-secondary-500 text-white shadow-md scale-105'
+                    className={`
+                      w-full p-unit-md rounded-xl text-left transition-all font-jakarta text-body-md
+                      ${isSelected
+                        ? 'bg-secondary-container text-on-secondary scale-105 shadow-3d-md shadow-[#8c0053]'
                         : hasError
-                          ? 'bg-red-100 text-red-700 animate-shake'
-                          : 'bg-gray-50 hover:bg-secondary-50 text-gray-900 border border-gray-200 hover:border-secondary-300'
-                    }`}
+                          ? 'bg-error-container text-error animate-shake'
+                          : 'bg-surface-container-low hover:bg-surface-container text-on-surface border border-outline-variant hover:scale-102'
+                      }
+                    `}
                   >
                     <span className="font-semibold">{pair.term}</span>
                   </button>
@@ -412,9 +436,12 @@ export default function MatchingGame({
           </div>
 
           {/* Definitions Column */}
-          <div className="bg-white rounded-xl shadow-lg p-4">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4 text-center">Định nghĩa</h2>
-            <div className="space-y-2">
+          <div className="bg-surface-container-lowest rounded-2xl p-unit-lg shadow-md border border-surface-container-high">
+            <h2 className="font-rubik text-headline-sm text-on-surface mb-unit-md flex items-center gap-unit-xs">
+              <span className="material-symbols-outlined text-[24px] text-primary">description</span>
+              Định nghĩa
+            </h2>
+            <div className="space-y-unit-sm">
               {shuffledDefinitions.map((pair) => {
                 const isMatched = matchedPairs.some((m) => m.id === pair.id);
                 const isSelected = selectedDefId === pair.id;
@@ -427,15 +454,17 @@ export default function MatchingGame({
                     key={pair.id}
                     onClick={() => handleDefClick(pair.id)}
                     disabled={isGameOver || selectedTermId === null}
-                    className={`w-full p-3 rounded-lg text-left transition-all ${
-                      isSelected
-                        ? 'bg-primary-500 text-white shadow-md scale-105'
+                    className={`
+                      w-full p-unit-md rounded-xl text-left transition-all font-jakarta text-body-sm
+                      ${isSelected
+                        ? 'bg-primary text-on-primary scale-105 shadow-3d-md shadow-primary-dark'
                         : isHighlighted
-                          ? 'bg-primary-50 hover:bg-primary-100 text-gray-900 border border-primary-200 hover:border-primary-400 cursor-pointer'
-                          : 'bg-gray-50 text-gray-700 border border-gray-200 opacity-60 cursor-not-allowed'
-                    }`}
+                          ? 'bg-primary-fixed text-on-primary-container border-2 border-primary hover:bg-primary-fixed-dim hover:scale-102 cursor-pointer'
+                          : 'bg-surface-container text-on-surface-variant border border-outline-variant opacity-50 cursor-not-allowed'
+                      }
+                    `}
                   >
-                    <span className="text-sm">{pair.definition}</span>
+                    {pair.definition}
                   </button>
                 );
               })}
@@ -445,20 +474,23 @@ export default function MatchingGame({
 
         {/* Matched Pairs */}
         {matchedPairs.length > 0 && (
-          <div className="mt-6 bg-green-50 rounded-xl shadow-lg p-4">
-            <h3 className="text-sm font-semibold text-green-700 mb-3">
-              Da ghep ({matchedPairs.length}/{allPairs.length})
+          <div className="bg-tertiary-fixed/30 rounded-2xl p-unit-lg shadow-md border border-tertiary-fixed">
+            <h3 className="font-rubik text-label-lg text-tertiary mb-unit-sm flex items-center gap-unit-xs">
+              <span className="material-symbols-outlined text-[20px]">check_circle</span>
+              Đã ghép ({matchedPairs.length}/{allPairs.length})
             </h3>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-unit-xs">
               {matchedPairs.map((pair) => (
                 <div
                   key={pair.id}
-                  className="flex items-center gap-2 bg-white rounded-lg p-2 border border-green-200"
+                  className="flex items-center gap-unit-xs bg-tertiary-fixed rounded-lg p-unit-xs border border-tertiary"
                 >
-                  <div className="w-6 h-6 rounded-full bg-green-500 text-white text-xs flex items-center justify-center font-bold">
-                    ✓
+                  <div className="w-6 h-6 rounded-full bg-tertiary text-on-tertiary text-xs flex items-center justify-center flex-shrink-0">
+                    <span className="material-symbols-outlined text-[14px]">check</span>
                   </div>
-                  <span className="text-sm font-medium text-gray-900 truncate">{pair.term}</span>
+                  <span className="font-jakarta text-body-sm text-tertiary font-medium truncate">
+                    {pair.term}
+                  </span>
                 </div>
               ))}
             </div>
@@ -466,12 +498,12 @@ export default function MatchingGame({
         )}
 
         {/* Exit Button */}
-        <div className="text-center mt-6">
+        <div className="text-center mt-unit-lg">
           <button
             onClick={onExit}
-            className="text-sm text-gray-500 hover:text-gray-700 underline"
+            className="font-jakarta text-body-sm text-on-surface-variant hover:text-on-surface underline transition"
           >
-            Thoat game
+            Thoát game
           </button>
         </div>
       </div>
@@ -480,11 +512,11 @@ export default function MatchingGame({
       <style>{`
         @keyframes shake {
           0%, 100% { transform: translateX(0); }
-          25% { transform: translateX(-5px); }
-          75% { transform: translateX(5px); }
+          25% { transform: translateX(-8px); }
+          75% { transform: translateX(8px); }
         }
         .animate-shake {
-          animation: shake 0.3s ease-in-out;
+          animation: shake 0.4s ease-in-out;
         }
       `}</style>
     </div>

@@ -40,4 +40,10 @@ public interface GameRoomRepository extends JpaRepository<GameRoom, UUID> {
            "JOIN gr.gameArtifact ga " +
            "WHERE ga.lecture.user.id = :teacherId")
     long countPlayedSessionsByTeacher(@Param("teacherId") UUID teacherId);
+    
+    /**
+     * Lay danh sach phong game theo artifact ID.
+     */
+    @Query("SELECT gr FROM GameRoom gr WHERE gr.gameArtifact.id = :artifactId ORDER BY gr.createdAt DESC")
+    List<GameRoom> findByArtifactId(@Param("artifactId") UUID artifactId);
 }

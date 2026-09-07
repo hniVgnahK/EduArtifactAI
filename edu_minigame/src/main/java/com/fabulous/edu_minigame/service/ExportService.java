@@ -1,6 +1,11 @@
 package com.fabulous.edu_minigame.service;
 
+import com.fabulous.edu_minigame.dto.GameSessionHistoryDTO;
+import com.fabulous.edu_minigame.dto.QuestionAnalysisDTO;
+import com.fabulous.edu_minigame.entity.GameArtifact;
+
 import java.io.IOException;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -29,4 +34,18 @@ public interface ExportService {
      * @throws IOException if file generation fails
      */
     byte[] exportArtifactAnalysis(UUID artifactId, UUID teacherId) throws IOException;
+    
+    /**
+     * Generate artifact analysis Excel with full statistics
+     * 
+     * @param artifact The game artifact
+     * @param sessions List of game sessions
+     * @param questionAnalysis Question-level analysis
+     * @return Excel file as byte array
+     */
+    byte[] generateArtifactAnalysisExcel(
+            GameArtifact artifact, 
+            List<GameSessionHistoryDTO> sessions, 
+            List<QuestionAnalysisDTO> questionAnalysis);
 }
+

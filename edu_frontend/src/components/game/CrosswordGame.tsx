@@ -52,20 +52,17 @@ const POINTS_PER_10_SECONDS_LEFT = 1;
 export default function CrosswordGame({
   roomCode,
   participantId,
-  playerName,
   onExit,
 }: CrosswordGameProps) {
   const [crosswordData, setCrosswordData] = useState<CrosswordData | null>(null);
   const [userAnswers, setUserAnswers] = useState<Record<number, string>>({});
   const [correctWords, setCorrectWords] = useState<Set<number>>(new Set());
-  const [selectedClueId, setSelectedClueId] = useState<number | null>(null);
   const [score, setScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [isGameOver, setIsGameOver] = useState(false);
   const [leaderboard, setLeaderboard] = useState<Leaderboard | null>(null);
-  const [isLoadingLeaderboard, setIsLoadingLeaderboard] = useState(false);
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -104,7 +101,7 @@ export default function CrosswordGame({
       const contentJson = JSON.parse(response.data.contentJson);
       
       const data: CrosswordData = {
-        title: response.data.title,
+        title: contentJson.title || 'Crossword Puzzle',
         size: contentJson.size,
         grid: contentJson.grid,
         clues: contentJson.clues,
@@ -189,7 +186,10 @@ export default function CrosswordGame({
     setHasSubmitted(true);
 
     try {
-      await apiService.submitScore(roomCode, participantId, finalScore);
+      await apiService.updateScore(participantId, {
+        scoreIncrease: finalScore,
+        newStreak: correctWords.size,
+      });
       setIsGameOver(true);
       fetchLeaderboard();
     } catch (err) {
@@ -203,14 +203,11 @@ export default function CrosswordGame({
   };
 
   const fetchLeaderboard = useCallback(async () => {
-    setIsLoadingLeaderboard(true);
     try {
       const response = await apiService.getLeaderboard(roomCode);
       setLeaderboard(response.data);
     } catch (err) {
       console.error('Error fetching leaderboard:', err);
-    } finally {
-      setIsLoadingLeaderboard(false);
     }
   }, [roomCode]);
 
@@ -321,7 +318,7 @@ export default function CrosswordGame({
 
             <LeaderboardComponent
               leaderboard={leaderboard}
-              currentParticipantId={participantId}
+              currentParticipantName={participantId}
             />
 
             <button
@@ -352,8 +349,16 @@ export default function CrosswordGame({
               {crosswordData.title}
             </h1>
             <div className="flex items-center gap-6">
-              <ScoreBoard score={score} streak={0} />
-              <Timer timeLeft={timeLeft} />
+              <ScoreBoard 
+                score={score} 
+                streak={0} 
+                questionNumber={correctWords.size}
+                totalQuestions={crosswordData.clues.length}
+              />
+              <Timer 
+                durationSeconds={crosswordData.time_limit_seconds} 
+                onTimeUp={handleTimeUp} 
+              />
             </div>
           </div>
         </div>
