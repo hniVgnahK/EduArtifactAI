@@ -1,0 +1,240 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Rubik:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<style>
+    @layer base {
+      html, body { margin: 0; padding: 0; }
+      body { overscroll-behavior: none; }
+    }
+    ::-webkit-scrollbar { display: none; }
+  </style>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "background": "#f4f0ff",
+            "surface": "#ffffff",
+            "primary": "#630ed4",
+            "primary-dark": "#4906a3",
+            "primary-container": "#7c3aed",
+            "on-primary": "#ffffff",
+            "secondary": "#e11d48",
+            "secondary-dark": "#be123c",
+            "brand-red": "#e21b3c",
+            "brand-red-dark": "#b0102b",
+            "brand-blue": "#1368ce",
+            "brand-blue-dark": "#0a4b9c",
+            "brand-yellow": "#d89e00",
+            "brand-yellow-dark": "#ad7a00",
+            "brand-green": "#26890c",
+            "brand-green-dark": "#1b6307",
+            "surface-container": "#eee8ff",
+            "on-surface": "#181445",
+            "on-surface-variant": "#575279"
+          },
+          fontFamily: {
+            "rubik": ["Rubik", "sans-serif"],
+            "sans": ["Plus Jakarta Sans", "sans-serif"]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#f3efff] font-sans text-on-surface min-h-screen flex flex-col justify-between selection:bg-primary-container selection:text-white">
+<!-- 1. Header Tối Giản Tối Đa -->
+<header class="w-full bg-white border-b-4 border-surface-container shadow-sm sticky top-0 z-40">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
+<!-- Bên trái: Logo EduArtifact Play -->
+<div class="flex items-center gap-3 select-none">
+<div class="w-12 h-12 rounded-2xl bg-primary flex items-center justify-center shadow-[0_4px_0_#430796] active:translate-y-0.5 transition-transform">
+<span class="material-symbols-outlined text-white text-[28px]">sports_esports</span>
+</div>
+<div class="flex flex-col leading-tight">
+<span class="font-rubik text-xl sm:text-2xl font-black text-primary tracking-tight">EduArtifact</span>
+<span class="font-rubik text-xs font-bold text-[#e11d48] tracking-wider uppercase">Play Arena</span>
+</div>
+</div>
+<!-- Ở giữa: Số thứ tự câu hỏi to rõ ràng -->
+<div class="flex items-center">
+<div class="bg-primary/10 border-2 border-primary/20 px-5 sm:px-8 py-2 rounded-2xl flex items-center gap-2 shadow-[0_3px_0_rgba(99,14,212,0.15)]">
+<span class="material-symbols-outlined text-primary text-[24px]">help_center</span>
+<span class="font-rubik font-black text-xl sm:text-2xl text-primary tracking-wide">Câu 4/10</span>
+</div>
+</div>
+<!-- Bên phải: Điểm số & Đồng hồ to tròn -->
+<div class="flex items-center gap-2 sm:gap-4">
+<!-- Điểm số -->
+<div class="bg-amber-100 border-2 border-amber-300 text-amber-900 px-3.5 sm:px-5 py-2 rounded-2xl flex items-center gap-1.5 shadow-[0_3px_0_#d97706]">
+<span class="text-xl sm:text-2xl">⭐</span>
+<span class="font-rubik font-black text-lg sm:text-xl">1,450</span>
+</div>
+<!-- Đồng hồ đếm ngược to tròn -->
+<div class="relative flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-rose-50 border-4 border-rose-500 shadow-[0_4px_0_#be123c] animate-pulse">
+<div class="flex flex-col items-center justify-center leading-none">
+<span class="text-xs font-bold text-rose-500">⏱️</span>
+<span class="font-rubik font-black text-rose-600 text-base sm:text-lg" id="timer-text">15s</span>
+</div>
+</div>
+</div>
+</div>
+</header>
+<!-- 2. Khu vực chính: Câu hỏi & 4 Nút đáp án khổng lồ -->
+<main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col justify-center gap-6 sm:gap-8">
+<!-- Thẻ câu hỏi cực lớn, chữ to, đổ bóng 3D vui nhộn -->
+<div class="w-full bg-white rounded-3xl p-6 sm:p-10 border-4 border-[#e2d9f8] shadow-[0_10px_0_#d1c4f0] flex flex-col md:flex-row items-center gap-6 sm:gap-8">
+<!-- Biểu tượng minh họa phong cách cartoon 3D/flat ngộ nghĩnh -->
+<div class="relative flex-shrink-0 w-28 h-28 sm:w-36 sm:h-36 rounded-3xl bg-gradient-to-br from-indigo-500 to-purple-600 border-4 border-purple-300 shadow-[0_6px_0_#4906a3] flex flex-col items-center justify-center text-white select-none">
+<span class="material-symbols-outlined text-[54px] sm:text-[68px] drop-shadow-md">handshake</span>
+<span class="font-rubik text-[11px] sm:text-xs font-black uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full mt-1">3-Way</span>
+</div>
+<!-- Nội dung câu hỏi ngắn gọn, chữ to đậm -->
+<div class="flex-1 text-center md:text-left flex flex-col justify-center">
+<div class="inline-flex items-center justify-center md:justify-start gap-1.5 text-primary font-rubik text-sm font-bold uppercase tracking-wider mb-2">
+<span class="material-symbols-outlined text-lg">bolt</span>
+<span>Thử thách tốc độ</span>
+</div>
+<h1 class="font-rubik font-extrabold text-2xl sm:text-3xl lg:text-4xl text-on-surface leading-tight sm:leading-snug">
+          Giao thức nào dùng <span class="text-primary underline decoration-wavy decoration-secondary">“Bắt tay 3 bước”</span> để kết nối tin cậy trước khi truyền tin?
+        </h1>
+</div>
+</div>
+<!-- 3. 4 Nút đáp án: Thiết kế dạng khối 3D khổng lồ (Tactile Buttons) -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full">
+<!-- Nút A: Đỏ (Tam giác ▲) -->
+<button class="group relative w-full min-h-[110px] sm:min-h-[130px] rounded-3xl bg-[#e21b3c] hover:bg-[#d01735] text-white p-5 sm:p-6 flex items-center gap-5 sm:gap-6 text-left shadow-[0_8px_0_#a81028] active:shadow-[0_2px_0_#a81028] active:translate-y-[6px] transition-all cursor-pointer" id="btn-a" onclick="handleAnswer('A')">
+<!-- Biểu tượng hình học cực to -->
+<div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+<svg class="w-10 h-10 sm:w-12 sm:h-12 fill-current text-white drop-shadow" viewBox="0 0 24 24">
+<polygon points="12,3 22,21 2,21"></polygon>
+</svg>
+</div>
+<!-- Văn bản to rõ -->
+<div class="flex flex-col">
+<span class="font-rubik text-xs sm:text-sm font-bold opacity-80 uppercase tracking-widest">Đáp án A</span>
+<span class="font-rubik text-2xl sm:text-3xl font-black tracking-wide">A. UDP</span>
+</div>
+</button>
+<!-- Nút B: Xanh dương / Tím (Hình thoi ◆) -->
+<button class="group relative w-full min-h-[110px] sm:min-h-[130px] rounded-3xl bg-[#1368ce] hover:bg-[#0f5ab4] text-white p-5 sm:p-6 flex items-center gap-5 sm:gap-6 text-left shadow-[0_8px_0_#0a4185] active:shadow-[0_2px_0_#0a4185] active:translate-y-[6px] transition-all cursor-pointer" id="btn-b" onclick="handleAnswer('B')">
+<!-- Biểu tượng hình thoi -->
+<div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+<svg class="w-10 h-10 sm:w-12 sm:h-12 fill-current text-white drop-shadow" viewBox="0 0 24 24">
+<polygon points="12,2 22,12 12,22 2,12"></polygon>
+</svg>
+</div>
+<div class="flex flex-col">
+<span class="font-rubik text-xs sm:text-sm font-bold opacity-80 uppercase tracking-widest">Đáp án B</span>
+<span class="font-rubik text-2xl sm:text-3xl font-black tracking-wide">B. TCP</span>
+</div>
+</button>
+<!-- Nút C: Vàng / Cam (Hình tròn ●) -->
+<button class="group relative w-full min-h-[110px] sm:min-h-[130px] rounded-3xl bg-[#d89e00] hover:bg-[#c28e00] text-white p-5 sm:p-6 flex items-center gap-5 sm:gap-6 text-left shadow-[0_8px_0_#996e00] active:shadow-[0_2px_0_#996e00] active:translate-y-[6px] transition-all cursor-pointer" id="btn-c" onclick="handleAnswer('C')">
+<!-- Biểu tượng hình tròn -->
+<div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+<svg class="w-10 h-10 sm:w-12 sm:h-12 fill-current text-white drop-shadow" viewBox="0 0 24 24">
+<circle cx="12" cy="12" r="9.5"></circle>
+</svg>
+</div>
+<div class="flex flex-col">
+<span class="font-rubik text-xs sm:text-sm font-bold opacity-80 uppercase tracking-widest">Đáp án C</span>
+<span class="font-rubik text-2xl sm:text-3xl font-black tracking-wide">C. ICMP</span>
+</div>
+</button>
+<!-- Nút D: Xanh lá (Hình vuông ■) -->
+<button class="group relative w-full min-h-[110px] sm:min-h-[130px] rounded-3xl bg-[#26890c] hover:bg-[#20740a] text-white p-5 sm:p-6 flex items-center gap-5 sm:gap-6 text-left shadow-[0_8px_0_#175407] active:shadow-[0_2px_0_#175407] active:translate-y-[6px] transition-all cursor-pointer" id="btn-d" onclick="handleAnswer('D')">
+<!-- Biểu tượng hình vuông -->
+<div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+<svg class="w-10 h-10 sm:w-12 sm:h-12 fill-current text-white drop-shadow" viewBox="0 0 24 24">
+<rect height="17" rx="3" width="17" x="3.5" y="3.5"></rect>
+</svg>
+</div>
+<div class="flex flex-col">
+<span class="font-rubik text-xs sm:text-sm font-bold opacity-80 uppercase tracking-widest">Đáp án D</span>
+<span class="font-rubik text-2xl sm:text-3xl font-black tracking-wide">D. ARP</span>
+</div>
+</button>
+</div>
+<!-- Hộp gợi ý nhanh (Mở ra khi bấm nút trợ giúp) -->
+<div class="hidden w-full bg-amber-50 border-4 border-amber-300 rounded-2xl p-4 shadow-[0_6px_0_#d97706] flex items-center gap-3" id="hint-bubble">
+<span class="text-3xl">💡</span>
+<div class="flex-1 text-amber-950 font-medium text-base">
+<strong>Mẹo nhanh:</strong> Nhớ cách gọi điện thoại: bấm số → nhấc máy → “Alo chào bạn” (3 bước kết nối trước rồi mới nói chuyện = <strong>TCP</strong>)!
+      </div>
+<button class="text-amber-800 hover:text-amber-950 p-1 font-bold text-xl" onclick="toggleHint()">✕</button>
+</div>
+</main>
+<!-- 4. Thanh đáy đơn giản -->
+<footer class="w-full bg-white border-t-4 border-surface-container py-4 px-4 sm:px-6">
+<div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+<!-- Tiến độ trả lời vui nhộn -->
+<div class="flex items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
+<span class="relative flex h-4 w-4">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+<span class="relative inline-flex rounded-full h-4 w-4 bg-green-500"></span>
+</span>
+<div class="flex items-center gap-2">
+<span class="font-rubik font-extrabold text-lg text-on-surface">38/42</span>
+<span class="font-semibold text-on-surface-variant text-sm sm:text-base">bạn đã chọn đáp án</span>
+</div>
+<!-- Thanh tiến độ mini trực quan -->
+<div class="w-24 sm:w-36 h-3 bg-surface-container rounded-full overflow-hidden ml-2">
+<div class="h-full bg-green-500 rounded-full transition-all duration-500" style="width: 90%;"></div>
+</div>
+</div>
+<!-- Nút trợ giúp đơn giản -->
+<div class="flex items-center">
+<button class="bg-surface-container hover:bg-[#e4ddf9] text-primary border-2 border-[#d6cbfa] px-5 py-2.5 rounded-2xl font-rubik font-bold text-base flex items-center gap-2 shadow-[0_3px_0_#c0aff4] active:translate-y-1 active:shadow-none transition-all cursor-pointer" onclick="toggleHint()">
+<span class="text-lg">💡</span>
+<span>Gợi ý nhanh</span>
+</button>
+</div>
+</div>
+</footer>
+<!-- Script xử lý đếm ngược và tương tác đơn giản -->
+<script>
+    let timeLeft = 15;
+    const timerText = document.getElementById('timer-text');
+    
+    const countdown = setInterval(() => {
+      if (timeLeft > 0) {
+        timeLeft--;
+        if (timerText) {
+          timerText.textContent = `${timeLeft}s`;
+        }
+      } else {
+        clearInterval(countdown);
+      }
+    }, 1000);
+
+    function toggleHint() {
+      const hint = document.getElementById('hint-bubble');
+      if (hint) {
+        hint.classList.toggle('hidden');
+      }
+    }
+
+    function handleAnswer(choice) {
+      const allButtons = ['a', 'b', 'c', 'd'];
+      allButtons.forEach(btn => {
+        const el = document.getElementById(`btn-${btn}`);
+        if (el) {
+          el.classList.add('opacity-60', 'scale-[0.98]');
+        }
+      });
+
+      const selected = document.getElementById(`btn-${choice.toLowerCase()}`);
+      if (selected) {
+        selected.classList.remove('opacity-60', 'scale-[0.98]');
+        selected.classList.add('ring-4', 'ring-white', 'scale-[1.02]');
+      }
+    }
+  </script>
+</body></html>

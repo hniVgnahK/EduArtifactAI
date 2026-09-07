@@ -1,0 +1,293 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Rubik:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<style>
+    @layer base {
+      html, body { margin: 0; padding: 0; }
+      body { overscroll-behavior: none; }
+    }
+    ::-webkit-scrollbar { display: none; }
+  </style>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "background": "#fcf8ff",
+            "surface": "#fcf8ff",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-low": "#f6f2ff",
+            "surface-container": "#efebff",
+            "surface-container-high": "#e9e5ff",
+            "surface-container-highest": "#e3dfff",
+            "primary": "#630ed4",
+            "primary-container": "#7c3aed",
+            "on-primary": "#ffffff",
+            "secondary": "#b4136d",
+            "secondary-container": "#fd56a7",
+            "tertiary": "#00875a",
+            "tertiary-container": "#005b3d",
+            "on-surface": "#181445",
+            "on-surface-variant": "#4a4455",
+            "outline": "#7b7487",
+            "outline-variant": "#ccc3d8"
+          },
+          borderRadius: {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "1rem",
+            "2xl": "1.5rem",
+            "3xl": "2rem",
+            "full": "9999px"
+          },
+          fontFamily: {
+            "headline": ["Rubik", "sans-serif"],
+            "body": ["Plus Jakarta Sans", "sans-serif"]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#f8f5ff] font-body text-on-surface min-h-screen flex flex-col justify-between select-none">
+<!-- 1. HEADER: Gọn gàng, trực quan -->
+<header class="w-full bg-white border-b-2 border-purple-100 px-4 sm:px-8 py-3.5 shadow-sm sticky top-0 z-40">
+<div class="max-w-6xl mx-auto flex items-center justify-between gap-4">
+<!-- Logo EduArtifact Play -->
+<div class="flex items-center gap-3">
+<div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-primary to-purple-500 flex items-center justify-center text-white shadow-[0_4px_0_#49099e]">
+<span class="material-symbols-outlined text-[26px]">sports_esports</span>
+</div>
+<div>
+<div class="font-headline font-bold text-lg leading-tight text-primary">EduArtifact</div>
+<span class="font-headline text-[11px] font-extrabold uppercase tracking-wider text-pink-600">Play Arena</span>
+</div>
+</div>
+<!-- Tiêu đề nhiệm vụ dễ hiểu -->
+<div class="hidden md:flex items-center gap-2 px-5 py-2 rounded-2xl bg-purple-50 border-2 border-purple-100">
+<span class="text-xl">👉</span>
+<span class="font-headline font-bold text-sm text-on-surface">Chạm chọn bên trái rồi chạm bên phải để ghép đôi!</span>
+</div>
+<!-- Quick Stats: Đồng hồ & Số cặp đã nối -->
+<div class="flex items-center gap-2.5 sm:gap-3">
+<!-- Đếm ngược -->
+<div class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-amber-50 border-2 border-amber-200 shadow-sm text-amber-900 font-headline font-bold text-sm sm:text-base">
+<span class="text-lg">⏱️</span>
+<span id="countdown-timer">45s</span>
+</div>
+<!-- Cặp đã nối -->
+<div class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-50 border-2 border-emerald-200 shadow-sm text-emerald-800 font-headline font-bold text-sm sm:text-base">
+<span class="text-lg">✅</span>
+<span id="matched-counter">2/4 Cặp</span>
+</div>
+</div>
+</div>
+</header>
+<!-- 2. KHU VỰC CHÍNH: 2 Cột thẻ lớn, màu sắc tươi sáng -->
+<main class="w-full flex-1 max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col justify-center">
+<!-- Banner hướng dẫn ngắn cho mobile -->
+<div class="md:hidden mb-4 text-center">
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purple-100 text-primary font-headline font-bold text-xs">
+        👉 Chạm thẻ trái rồi chạm thẻ phải tương ứng
+      </span>
+</div>
+<!-- Playground Matrix with Canvas Link Cable -->
+<div class="relative bg-white rounded-3xl p-5 sm:p-8 md:p-10 shadow-[0_8px_30px_rgba(99,14,212,0.06)] border-2 border-purple-100 overflow-hidden">
+<!-- Đường nối SVG vui nhộn giữa Cặp 1 (TCP -> Đích) -->
+<svg class="absolute inset-0 w-full h-full pointer-events-none hidden lg:block z-20" xmlns="http://www.w3.org/2000/svg">
+<!-- Cable 1: Green Connected (Thẻ 1) -->
+<path class="animate-pulse" d="M 450 78 C 530 78, 550 78, 630 78" fill="none" filter="drop-shadow(0 2px 4px rgba(16,185,129,0.3))" stroke="#10b981" stroke-dasharray="10 8" stroke-linecap="round" stroke-width="7"></path>
+</svg>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-10 lg:gap-20 items-stretch relative z-10">
+<!-- CỘT TRÁI: 4 THẺ THUẬT NGỮ (Chữ to, màu sắc riêng biệt) -->
+<div class="flex flex-col gap-4">
+<div class="flex items-center justify-between pb-1">
+<h2 class="font-headline font-extrabold text-base sm:text-lg text-gray-800 flex items-center gap-2">
+<span class="w-3.5 h-3.5 rounded-full bg-primary inline-block"></span>
+              CỘT THUẬT NGỮ (4)
+            </h2>
+<span class="text-xs font-bold font-headline uppercase text-purple-600 bg-purple-50 px-2.5 py-1 rounded-full">Bước 1: Chọn thẻ</span>
+</div>
+<!-- Thẻ 1: TCP - Xanh lá (Đã nối thành công) -->
+<button class="w-full text-left rounded-2xl p-4 sm:p-5 bg-emerald-500 text-white shadow-[0_6px_0_#059669] flex items-center justify-between transition-transform active:translate-y-1 active:shadow-none cursor-pointer" type="button">
+<div class="flex items-center gap-3.5">
+<div class="w-12 h-12 rounded-xl bg-white text-emerald-600 font-headline font-black text-xl flex items-center justify-center shadow-sm shrink-0">
+                1
+              </div>
+<div>
+<div class="font-headline font-black text-lg sm:text-xl tracking-wide">Giao thức TCP</div>
+<div class="text-xs sm:text-sm text-emerald-100 font-semibold flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[16px]">check_circle</span> Đã nối chính xác!
+                </div>
+</div>
+</div>
+<div class="w-10 h-10 rounded-full bg-white text-emerald-600 flex items-center justify-center shadow-sm shrink-0">
+<span class="material-symbols-outlined text-[24px]">task_alt</span>
+</div>
+</button>
+<!-- Thẻ 2: UDP - Tím nổi bật (Đang được chọn) -->
+<button class="w-full text-left rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-primary to-purple-600 text-white shadow-[0_6px_0_#430796] flex items-center justify-between transition-all scale-[1.02] ring-4 ring-purple-300 cursor-pointer" type="button">
+<div class="flex items-center gap-3.5">
+<div class="w-12 h-12 rounded-xl bg-white text-primary font-headline font-black text-xl flex items-center justify-center shadow-sm shrink-0">
+                2
+              </div>
+<div>
+<div class="font-headline font-black text-lg sm:text-xl tracking-wide">Giao thức UDP</div>
+<div class="text-xs sm:text-sm text-purple-200 font-semibold flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[16px] animate-bounce">touch_app</span> Đang chọn • Nhấn thẻ đích 👉
+                </div>
+</div>
+</div>
+<div class="w-10 h-10 rounded-full bg-pink-500 text-white flex items-center justify-center shadow-md animate-pulse shrink-0">
+<span class="material-symbols-outlined text-[22px]">ads_click</span>
+</div>
+</button>
+<!-- Thẻ 3: Địa chỉ IP - Xanh dương (Chưa nối) -->
+<button class="w-full text-left rounded-2xl p-4 sm:p-5 bg-blue-500 text-white shadow-[0_6px_0_#1d4ed8] flex items-center justify-between hover:-translate-y-0.5 hover:shadow-[0_8px_0_#1d4ed8] transition-all cursor-pointer" type="button">
+<div class="flex items-center gap-3.5">
+<div class="w-12 h-12 rounded-xl bg-white text-blue-600 font-headline font-black text-xl flex items-center justify-center shadow-sm shrink-0">
+                3
+              </div>
+<div>
+<div class="font-headline font-black text-lg sm:text-xl tracking-wide">Địa chỉ IP</div>
+<div class="text-xs sm:text-sm text-blue-100 font-medium mt-0.5">Chạm để ghép đôi</div>
+</div>
+</div>
+<div class="w-10 h-10 rounded-full bg-white/25 text-white flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[20px]">radio_button_unchecked</span>
+</div>
+</button>
+<!-- Thẻ 4: DNS - Màu Cam (Chưa nối) -->
+<button class="w-full text-left rounded-2xl p-4 sm:p-5 bg-amber-500 text-white shadow-[0_6px_0_#b45309] flex items-center justify-between hover:-translate-y-0.5 hover:shadow-[0_8px_0_#b45309] transition-all cursor-pointer" type="button">
+<div class="flex items-center gap-3.5">
+<div class="w-12 h-12 rounded-xl bg-white text-amber-600 font-headline font-black text-xl flex items-center justify-center shadow-sm shrink-0">
+                4
+              </div>
+<div>
+<div class="font-headline font-black text-lg sm:text-xl tracking-wide">Hệ thống DNS</div>
+<div class="text-xs sm:text-sm text-amber-100 font-medium mt-0.5">Chạm để ghép đôi</div>
+</div>
+</div>
+<div class="w-10 h-10 rounded-full bg-white/25 text-white flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[20px]">radio_button_unchecked</span>
+</div>
+</button>
+</div>
+<!-- CỘT PHẢI: 4 THẺ GIẢI THÍCH / ĐÍCH ĐẾN (Ngôn từ cô đọng, chữ to) -->
+<div class="flex flex-col gap-4">
+<div class="flex items-center justify-between pb-1">
+<h2 class="font-headline font-extrabold text-base sm:text-lg text-gray-800 flex items-center gap-2">
+<span class="w-3.5 h-3.5 rounded-full bg-pink-500 inline-block"></span>
+              CỘT Ý NGHĨA / ĐỊNH NGHĨA
+            </h2>
+<span class="text-xs font-bold font-headline uppercase text-pink-600 bg-pink-50 px-2.5 py-1 rounded-full">Bước 2: Chạm nối</span>
+</div>
+<!-- Đích A: Khớp Thẻ 1 TCP (Đã nối thành công) -->
+<button class="w-full text-left rounded-2xl p-4 sm:p-5 bg-emerald-50 border-2 border-emerald-400 text-emerald-950 shadow-[0_4px_0_#10b981] flex items-center gap-4 transition-all" type="button">
+<div class="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center font-headline font-black text-base shrink-0 shadow-sm">
+              A
+            </div>
+<div class="flex-1">
+<div class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 mb-0.5">Khớp với Giao thức TCP</div>
+<p class="font-headline font-bold text-base sm:text-lg text-emerald-900 leading-snug">
+                Truyền tin cậy, kiểm tra đủ và đúng từng gói tin dữ liệu.
+              </p>
+</div>
+<span class="material-symbols-outlined text-emerald-600 text-[26px]">link</span>
+</button>
+<!-- Đích B: Mục tiêu nhận cho Thẻ 2 UDP (Đang sẵn sàng nhận) -->
+<button class="w-full text-left rounded-2xl p-4 sm:p-5 bg-purple-50 border-2 border-purple-400 text-purple-950 shadow-[0_6px_0_#7c3aed] flex items-center gap-4 hover:bg-purple-100 transition-all scale-[1.01] cursor-pointer" type="button">
+<div class="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-headline font-black text-base shrink-0 shadow-sm animate-pulse">
+              B
+            </div>
+<div class="flex-1">
+<div class="text-xs font-extrabold uppercase tracking-wider text-primary mb-0.5">Chạm vào đây để nối UDP 🎯</div>
+<p class="font-headline font-bold text-base sm:text-lg text-purple-900 leading-snug">
+                Siêu nhanh, không cần đợi, chuyên dùng xem video trực tiếp &amp; gọi thoại.
+              </p>
+</div>
+<span class="material-symbols-outlined text-primary text-[28px] animate-bounce">arrow_back</span>
+</button>
+<!-- Đích C: Cho DNS -->
+<button class="w-full text-left rounded-2xl p-4 sm:p-5 bg-slate-50 border-2 border-slate-200 text-gray-800 shadow-[0_4px_0_#cbd5e1] hover:border-amber-300 hover:bg-amber-50/50 transition-all flex items-center gap-4 cursor-pointer" type="button">
+<div class="w-10 h-10 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-headline font-black text-base shrink-0">
+              C
+            </div>
+<div class="flex-1">
+<div class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-0.5">Đích nhận C</div>
+<p class="font-headline font-bold text-base sm:text-lg text-gray-800 leading-snug">
+                Dịch tên web dễ nhớ (như google.com) thành số IP của máy tính.
+              </p>
+</div>
+<span class="material-symbols-outlined text-slate-300 text-[24px]">radio_button_unchecked</span>
+</button>
+<!-- Đích D: Cho IP -->
+<button class="w-full text-left rounded-2xl p-4 sm:p-5 bg-slate-50 border-2 border-slate-200 text-gray-800 shadow-[0_4px_0_#cbd5e1] hover:border-blue-300 hover:bg-blue-50/50 transition-all flex items-center gap-4 cursor-pointer" type="button">
+<div class="w-10 h-10 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-headline font-black text-base shrink-0">
+              D
+            </div>
+<div class="flex-1">
+<div class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-0.5">Đích nhận D</div>
+<p class="font-headline font-bold text-base sm:text-lg text-gray-800 leading-snug">
+                Địa chỉ "số nhà" riêng biệt của mỗi thiết bị khi vào mạng Internet.
+              </p>
+</div>
+<span class="material-symbols-outlined text-slate-300 text-[24px]">radio_button_unchecked</span>
+</button>
+</div>
+</div>
+</div>
+</main>
+<!-- 3. CHÂN TRANG: Tối giản triệt để chỉ còn 2 nút bấm to rõ ràng -->
+<footer class="w-full bg-white border-t-2 border-purple-100 py-4 px-4 sm:px-8 mt-4 shadow-sm">
+<div class="max-w-6xl mx-auto flex flex-col-reverse sm:flex-row items-center justify-between gap-3 sm:gap-4">
+<!-- Nút Làm lại -->
+<button class="w-full sm:w-auto px-6 h-13 py-3 rounded-2xl bg-purple-50 hover:bg-purple-100 text-purple-900 border-2 border-purple-200 font-headline font-bold text-base flex items-center justify-center gap-2 shadow-[0_4px_0_#ddd6fe] active:translate-y-1 active:shadow-none transition-all cursor-pointer" id="btn-reset">
+<span class="text-xl">🔄</span>
+<span>Làm lại</span>
+</button>
+<!-- Nút Hoàn thành to lớn màu tím -->
+<button class="w-full sm:w-auto px-8 h-13 py-3.5 rounded-2xl bg-primary hover:bg-purple-700 text-white font-headline font-black text-lg flex items-center justify-center gap-2.5 shadow-[0_6px_0_#3e0687] hover:-translate-y-0.5 hover:shadow-[0_8px_0_#3e0687] active:translate-y-1 active:shadow-none transition-all cursor-pointer" id="btn-submit">
+<span class="text-2xl">🚀</span>
+<span>Hoàn thành ngay</span>
+</button>
+</div>
+</footer>
+<!-- Tương tác đơn giản -->
+<script>
+    (function() {
+      let seconds = 45;
+      const timerElement = document.getElementById('countdown-timer');
+      if (timerElement) {
+        const interval = setInterval(function() {
+          if (seconds <= 0) {
+            clearInterval(interval);
+            return;
+          }
+          seconds--;
+          timerElement.textContent = seconds + 's';
+        }, 1000);
+      }
+
+      const resetBtn = document.getElementById('btn-reset');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function() {
+          alert('Đã đặt lại vị trí các cặp thẻ!');
+        });
+      }
+
+      const submitBtn = document.getElementById('btn-submit');
+      if (submitBtn) {
+        submitBtn.addEventListener('click', function() {
+          alert('🎉 Xuất sắc! Bạn đã hoàn thành vòng ghép đôi!');
+        });
+      }
+    })();
+  </script>
+</body></html>
