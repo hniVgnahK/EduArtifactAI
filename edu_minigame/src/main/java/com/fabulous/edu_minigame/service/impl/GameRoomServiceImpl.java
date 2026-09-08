@@ -1,4 +1,4 @@
-package com.fabulous.edu_minigame.service;
+package com.fabulous.edu_minigame.service.impl;
 
 import com.fabulous.edu_minigame.dto.Request.CreateRoomRequest;
 import com.fabulous.edu_minigame.dto.Request.JoinRoomRequest;
@@ -16,6 +16,7 @@ import com.fabulous.edu_minigame.exception.RoomException;
 import com.fabulous.edu_minigame.repository.GameArtifactRepository;
 import com.fabulous.edu_minigame.repository.GameRoomRepository;
 import com.fabulous.edu_minigame.repository.ParticipantScoreRepository;
+import com.fabulous.edu_minigame.service.GameRoomService;
 import com.fabulous.edu_minigame.websocket.GameWebSocketHandler;
 import com.fabulous.edu_minigame.websocket.WebSocketEvent;
 import lombok.RequiredArgsConstructor;

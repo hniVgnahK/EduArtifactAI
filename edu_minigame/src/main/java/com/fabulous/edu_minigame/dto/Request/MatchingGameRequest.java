@@ -1,4 +1,4 @@
-package com.fabulous.edu_minigame.dto;
+package com.fabulous.edu_minigame.dto.Request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

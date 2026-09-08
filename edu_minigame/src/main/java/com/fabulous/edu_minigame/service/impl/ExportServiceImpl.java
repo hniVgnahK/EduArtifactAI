@@ -1,4 +1,4 @@
-package com.fabulous.edu_minigame.service;
+package com.fabulous.edu_minigame.service.impl;
 
 import com.fabulous.edu_minigame.entity.GameArtifact;
 import com.fabulous.edu_minigame.entity.GameRoom;
@@ -7,6 +7,7 @@ import com.fabulous.edu_minigame.exception.ResourceNotFoundException;
 import com.fabulous.edu_minigame.repository.GameArtifactRepository;
 import com.fabulous.edu_minigame.repository.GameRoomRepository;
 import com.fabulous.edu_minigame.repository.ParticipantScoreRepository;
+import com.fabulous.edu_minigame.service.ExportService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;

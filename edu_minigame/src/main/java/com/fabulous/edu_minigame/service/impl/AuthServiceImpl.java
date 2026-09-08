@@ -1,4 +1,4 @@
-package com.fabulous.edu_minigame.service;
+package com.fabulous.edu_minigame.service.impl;
 
 import com.fabulous.edu_minigame.dto.Request.AuthRequest;
 import com.fabulous.edu_minigame.dto.Request.RegisterRequest;
@@ -8,6 +8,7 @@ import com.fabulous.edu_minigame.entity.User;
 import com.fabulous.edu_minigame.repository.UserRepository;
 import com.fabulous.edu_minigame.security.CustomUserDetails;
 import com.fabulous.edu_minigame.security.JwtUtil;
+import com.fabulous.edu_minigame.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;

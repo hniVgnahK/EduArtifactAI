@@ -1,4 +1,4 @@
-package com.fabulous.edu_minigame.service;
+package com.fabulous.edu_minigame.service.impl;
 
 import com.fabulous.edu_minigame.dto.Request.RegenerateQuestionRequest;
 import com.fabulous.edu_minigame.dto.Request.UpdateArtifactRequest;
@@ -12,6 +12,7 @@ import com.fabulous.edu_minigame.exception.ResourceNotFoundException;
 import com.fabulous.edu_minigame.repository.GameArtifactRepository;
 import com.fabulous.edu_minigame.repository.LectureRepository;
 import com.fabulous.edu_minigame.repository.UserRepository;
+import com.fabulous.edu_minigame.service.GameArtifactService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;

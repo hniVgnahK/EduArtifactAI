@@ -1,0 +1,22 @@
+---
+description: Các quy tắc sử dụng tài liệu tham khảo UI của Stitch
+globs:
+- frontend/**/*
+- docs/ui_reference/*.html
+alwaysApply: true
+---
+
+# Quy tắc về Tài liệu tham khảo UI
+
+Các tệp nằm trong thư mục `docs/ui-reference/` là tài liệu tham khảo về thiết kế được tạo ra từ Stitch.
+
+## Quy tắc
+
+- Chỉ coi các tệp này là tài liệu tham khảo về mặt hình ảnh và tương tác.
+- Không chỉnh sửa các tệp nằm trong thư mục `docs/ui-reference/`.
+- Khi triển khai một tính năng UI, hãy xem xét tài liệu tham khảo tương ứng trước tiên.
+- Duy trì bố cục, khoảng cách, kiểu chữ, màu sắc, các thành phần (component) và mô hình tương tác theo đúng thiết kế gốc khi phù hợp.
+- Điều chỉnh thiết kế cho phù hợp với kiến ​​trúc React và chức năng hiện có thay vì sao chép mã HTML một cách máy móc.
+- Tận dụng lại các thành phần frontend đã có bất cứ khi nào có thể.
+- Không thêm các thư viện không cần thiết chỉ để tái tạo lại thiết kế tham khảo.
+- Giữ nguyên hệ thống định tuyến (routing), quản lý trạng thái (state management), tích hợp API và cấu trúc thành phần hiện tại của ứng dụng, trừ khi nhiệm vụ yêu cầu thay đổi.
