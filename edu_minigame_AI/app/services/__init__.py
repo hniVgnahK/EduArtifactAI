@@ -1,9 +1,15 @@
-"""
-Services Package
-Business logic và AI service implementations
-"""
+"""Business logic helpers used by the AI API routers."""
 
-from app.services.ai_service import AIService
-from app.services.document_service import DocumentService
+from app.services.ai_service import (
+    generate_crossword_from_text,
+    generate_matching_game_from_text,
+    generate_minigame_from_text,
+)
+from app.services.document_service import extract_text_from_file
 
-__all__ = ["AIService", "DocumentService"]
+__all__ = [
+    "extract_text_from_file",
+    "generate_crossword_from_text",
+    "generate_matching_game_from_text",
+    "generate_minigame_from_text",
+]
