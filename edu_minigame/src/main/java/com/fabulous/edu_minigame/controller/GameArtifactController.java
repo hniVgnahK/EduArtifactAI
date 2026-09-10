@@ -111,7 +111,7 @@ public class GameArtifactController {
     public ResponseEntity<ApiResponse<ArtifactDetailResponse>> regenerateQuestion(
             @PathVariable UUID id,
             @PathVariable int questionIndex,
-            @RequestBody(required = false) RegenerateQuestionRequest request) {
+            @Valid @RequestBody(required = false) RegenerateQuestionRequest request) {
         log.info("Yeu cau sinh lai cau hoi {} cho artifact ID: {}", questionIndex, id);
         if (request == null) {
             request = new RegenerateQuestionRequest();

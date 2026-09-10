@@ -5,8 +5,18 @@ import json
 from google import genai
 from google.genai import types
 
-from app.schemas.ai_schemas import AIMinigameResponse, AIQuestion, AIMatchingGameResponse, MatchingPair, AICrosswordResponse
-from app.services.crossword_algorithm import generate_crossword_grid
+from app.schemas.ai_schemas import (
+    AIMinigameResponse,
+    AIQuestion,
+    AIMatchingGameResponse,
+    MatchingPair,
+    AICrosswordResponse,
+    CrosswordDraftEntry,
+    CrosswordPreviewData,
+    CrosswordRegenerateRequest,
+    CrosswordRebuildRequest,
+)
+from app.services.crossword_algorithm import generate_crossword_grid, generate_crossword_grid_strict
 
 logger = logging.getLogger(__name__)
 
@@ -351,3 +361,89 @@ async def generate_crossword_from_text(
     except Exception as e:
         logger.exception("Loi khi xu ly Crossword AI: %s", e)
         raise Exception(f"Loi khi xu ly Crossword AI: {e}") from e
+
+
+def rebuild_crossword_preview(request: CrosswordRebuildRequest) -> CrosswordPreviewData:
+    """Dung lai preview va tu choi neu bat ky dap an nao khong dat duoc."""
+    words_with_clues = [(entry.answer, entry.clue) for entry in request.entries]
+    grid = generate_crossword_grid_strict(words_with_clues, request.size)
+    placement_by_answer = {placement.word: placement for placement in grid.placements}
+    clues = []
+    for entry in request.entries:
+        placement = placement_by_answer[entry.answer]
+        clues.append({
+            "id": placement.number,
+            "direction": placement.direction,
+            "number": placement.number,
+            "clue": placement.clue,
+            "answer": placement.word,
+            "start_row": placement.start_row,
+            "start_col": placement.start_col,
+        })
+    return CrosswordPreviewData(
+        size=request.size,
+        grid=grid.to_cell_list(),
+        clues=clues,
+    )
+
+
+async def regenerate_crossword_preview(
+    text: str,
+    request: CrosswordRegenerateRequest,
+) -> CrosswordPreviewData:
+    """Tao lai mot clue-answer va rebuild toan bo preview tu ban nhap hien tai."""
+    existing_answers = [
+        entry.answer for index, entry in enumerate(request.entries)
+        if index != request.entry_index
+    ]
+    prompt = f"""
+    Ban la chuyen gia tao tro choi o chu giao duc.
+    Tu noi dung bai giang, hay tao CHINH XAC mot dap an va mot goi y moi.
+
+    YEU CAU:
+    - Muc do kho: {request.difficulty}.
+    - Ngon ngu: {request.language}.
+    - Trong tam bo sung: {request.question_context or 'Noi dung cot loi cua bai giang'}.
+    - Dap an dai 3-12 chu cai, chi gom chu cai, khong dau cach, khong so, khong ky tu dac biet.
+    - Khong trung cac dap an: {existing_answers}.
+    - Goi y ro rang, toi thieu 5 ky tu.
+    - Chi tra ve JSON: {{"answer": "DAPAN", "clue": "Noi dung goi y"}}.
+
+    NOI DUNG BAI GIANG:
+    {text}
+    """
+    logger.info(
+        "Bat dau regenerate Crossword entry index=%d, size=%d",
+        request.entry_index,
+        request.size,
+    )
+    try:
+        response = await _get_client().aio.models.generate_content(
+            model="gemini-3.6-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.7,
+            ),
+        )
+        raw_text = response.text
+        match = re.search(r"```(?:json)?(.*?)```", raw_text, re.DOTALL)
+        if match:
+            raw_text = match.group(1).strip()
+        regenerated = CrosswordDraftEntry(**json.loads(raw_text.strip()))
+        if regenerated.answer in existing_answers:
+            raise ValueError("AI tra ve dap an trung voi ban nhap hien tai")
+
+        updated_entries = [
+            regenerated if index == request.entry_index
+            else CrosswordDraftEntry.model_validate(entry.model_dump())
+            for index, entry in enumerate(request.entries)
+        ]
+        rebuild_request = CrosswordRebuildRequest(
+            size=request.size,
+            entries=updated_entries,
+        )
+        return rebuild_crossword_preview(rebuild_request)
+    except Exception as exc:
+        logger.exception("Loi regenerate Crossword entry: %s", exc)
+        raise ValueError(f"Khong the regenerate Crossword: {exc}") from exc

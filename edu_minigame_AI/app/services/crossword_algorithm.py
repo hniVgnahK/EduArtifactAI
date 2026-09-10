@@ -275,5 +275,24 @@ def generate_crossword_grid(
     if placed_count < len(sorted_words) * 0.5:
         logger.error("Qua it tu duoc dat thanh cong")
         return None
-    
+
+    return grid
+
+def generate_crossword_grid_strict(
+    words_with_clues: List[Tuple[str, str]],
+    grid_size: int
+) -> CrosswordGrid:
+    """
+    Dung luoi va yeu cau moi clue-answer deu phai duoc dat thanh cong.
+
+    Raises:
+        ValueError: Neu danh sach khong the tao thanh mot luoi day du.
+    """
+    grid = generate_crossword_grid(words_with_clues, grid_size)
+    if grid is None or len(grid.placements) != len(words_with_clues):
+        placed_count = 0 if grid is None else len(grid.placements)
+        raise ValueError(
+            f"Khong the dat tat ca dap an vao luoi {grid_size}x{grid_size}: "
+            f"chi dat duoc {placed_count}/{len(words_with_clues)} tu"
+        )
     return grid

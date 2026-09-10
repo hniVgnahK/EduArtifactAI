@@ -1,8 +1,23 @@
 import logging
-from fastapi import APIRouter, UploadFile, File, HTTPException, Form
+from datetime import datetime, timezone
+from typing import Annotated
 
-from app.schemas.ai_schemas import AIMinigameResponse
-from app.services.ai_service import generate_minigame_from_text, generate_matching_game_from_text, generate_crossword_from_text
+from fastapi import APIRouter, UploadFile, File, HTTPException, Form
+from pydantic import ValidationError
+
+from app.schemas.ai_schemas import (
+    AIMinigameResponse,
+    CrosswordPreviewResponse,
+    CrosswordRegenerateRequest,
+    CrosswordRebuildRequest,
+)
+from app.services.ai_service import (
+    generate_minigame_from_text,
+    generate_matching_game_from_text,
+    generate_crossword_from_text,
+    rebuild_crossword_preview,
+    regenerate_crossword_preview,
+)
 from app.services.document_service import extract_text_from_file
 
 logger = logging.getLogger(__name__)
@@ -155,3 +170,51 @@ async def generate_crossword_artifact(
     except Exception as e:
         logger.exception("Loi khi xu ly Crossword AI: %s", e)
         raise HTTPException(status_code=500, detail=f"Loi khi xu ly AI: {str(e)}")
+
+
+@router.post("/crossword/rebuild", response_model=CrosswordPreviewResponse)
+async def rebuild_crossword_artifact(
+    request: CrosswordRebuildRequest,
+) -> CrosswordPreviewResponse:
+    """Dung lai toan bo Crossword va chi tra ve khi moi dap an deu duoc dat."""
+    logger.info(
+        "Nhan yeu cau strict rebuild Crossword - size=%d, entries=%d",
+        request.size,
+        len(request.entries),
+    )
+    try:
+        preview = rebuild_crossword_preview(request)
+        return CrosswordPreviewResponse(
+            message="Dung lai Crossword thanh cong",
+            data=preview,
+            timestamp=datetime.now(timezone.utc).isoformat(),
+        )
+    except ValueError as exc:
+        logger.warning("Strict rebuild Crossword that bai: %s", exc)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/crossword/regenerate", response_model=CrosswordPreviewResponse)
+async def regenerate_crossword_artifact(
+    file: Annotated[UploadFile, File()],
+    draft_json: Annotated[str, Form()],
+) -> CrosswordPreviewResponse:
+    """Tao lai mot clue-answer tu Lecture va strict rebuild ban preview."""
+    logger.info("Nhan yeu cau regenerate Crossword - filename=%s", file.filename)
+    try:
+        request = CrosswordRegenerateRequest.model_validate_json(draft_json)
+        text_content = await extract_text_from_file(file)
+        if not text_content or text_content.isspace():
+            raise ValueError("Khong the trich xuat noi dung Lecture")
+        preview = await regenerate_crossword_preview(text_content, request)
+        return CrosswordPreviewResponse(
+            message="Regenerate Crossword thanh cong",
+            data=preview,
+            timestamp=datetime.now(timezone.utc).isoformat(),
+        )
+    except (ValidationError, ValueError) as exc:
+        logger.warning("Regenerate Crossword khong hop le: %s", exc)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Loi khi regenerate Crossword: %s", exc)
+        raise HTTPException(status_code=500, detail="Khong the regenerate Crossword") from exc

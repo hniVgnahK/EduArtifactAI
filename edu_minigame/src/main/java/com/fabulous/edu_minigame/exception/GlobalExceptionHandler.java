@@ -62,6 +62,17 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Bat loi khi ban nhap Crossword khong the validate hoac dung lai day du.
+     */
+    @ExceptionHandler(CrosswordValidationException.class)
+    public ResponseEntity<ApiResponse<Object>> handleCrosswordValidationException(
+            CrosswordValidationException ex) {
+        ApiResponse<Object> response = ApiResponse.error(
+                HttpStatus.BAD_REQUEST.value(), ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
+    /**
      * Bat loi nghiep vu phong choi (RoomException).
      * Tra ve ma 400 (BAD REQUEST).
      */

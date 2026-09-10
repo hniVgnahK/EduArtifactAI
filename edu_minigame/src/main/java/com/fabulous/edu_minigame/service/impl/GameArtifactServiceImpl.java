@@ -1,5 +1,12 @@
 package com.fabulous.edu_minigame.service.impl;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fabulous.edu_minigame.dto.Request.CrosswordDraftEntryRequest;
+import com.fabulous.edu_minigame.dto.Request.CrosswordRegenerateDraftRequest;
+import com.fabulous.edu_minigame.dto.Request.CrosswordRebuildRequest;
 import com.fabulous.edu_minigame.dto.Request.RegenerateQuestionRequest;
 import com.fabulous.edu_minigame.dto.Request.UpdateArtifactRequest;
 import com.fabulous.edu_minigame.dto.Response.AiGameResponse;
@@ -8,6 +15,7 @@ import com.fabulous.edu_minigame.dto.Response.ArtifactListResponse;
 import com.fabulous.edu_minigame.entity.GameArtifact;
 import com.fabulous.edu_minigame.entity.Lecture;
 import com.fabulous.edu_minigame.entity.User;
+import com.fabulous.edu_minigame.exception.CrosswordValidationException;
 import com.fabulous.edu_minigame.exception.ResourceNotFoundException;
 import com.fabulous.edu_minigame.repository.GameArtifactRepository;
 import com.fabulous.edu_minigame.repository.LectureRepository;
@@ -28,7 +36,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -43,12 +56,25 @@ public class GameArtifactServiceImpl implements GameArtifactService {
     private final GameArtifactRepository gameArtifactRepository;
     private final UserRepository userRepository;
     private final WebClient webClient;
+    private final ObjectMapper objectMapper;
 
     @Value("${file.upload-dir}")
     private String uploadDir;
 
     @Value("${python.api.url}")
     private String pythonApiUrl;
+
+    @Value("${python.api.matching-url}")
+    private String pythonMatchingApiUrl;
+
+    @Value("${python.api.crossword-url}")
+    private String pythonCrosswordApiUrl;
+
+    @Value("${python.api.crossword-rebuild-url}")
+    private String pythonCrosswordRebuildUrl;
+
+    @Value("${python.api.crossword-regenerate-url}")
+    private String pythonCrosswordRegenerateUrl;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -111,10 +137,10 @@ public class GameArtifactServiceImpl implements GameArtifactService {
         // Xac dinh endpoint Python dua tren artifactType
         String pythonEndpoint;
         if ("MATCHING_PAIR".equals(artifactType)) {
-            pythonEndpoint = "http://localhost:8000/api/ai/generate/matching";
+            pythonEndpoint = pythonMatchingApiUrl;
             log.info("Routing to Matching Game endpoint: {}", pythonEndpoint);
         } else if ("CROSSWORD".equals(artifactType)) {
-            pythonEndpoint = "http://localhost:8000/api/ai/generate/crossword";
+            pythonEndpoint = pythonCrosswordApiUrl;
             log.info("Routing to Crossword Game endpoint: {}", pythonEndpoint);
         } else {
             pythonEndpoint = pythonApiUrl; // Default: Speed Quiz
@@ -205,8 +231,16 @@ public class GameArtifactServiceImpl implements GameArtifactService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Khong tim thay artifact voi ID: " + artifactId));
 
+        String validatedContentJson = request.getContentJson();
+        if ("CROSSWORD".equals(artifact.getArtifactType())) {
+            if (request.getCrossword() == null) {
+                throw new CrosswordValidationException("Du lieu ban nhap Crossword khong duoc de trong");
+            }
+            validatedContentJson = callPythonCrosswordRebuild(request.getCrossword());
+        }
+
         artifact.setTitle(request.getTitle());
-        artifact.setContentJson(request.getContentJson());
+        artifact.setContentJson(validatedContentJson);
 
         GameArtifact saved = gameArtifactRepository.save(artifact);
         log.info("Cap nhat artifact thanh cong - ID: {}", artifactId);
@@ -235,6 +269,19 @@ public class GameArtifactServiceImpl implements GameArtifactService {
         GameArtifact artifact = gameArtifactRepository.findById(artifactId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Khong tim thay artifact voi ID: " + artifactId));
+
+        if ("CROSSWORD".equals(artifact.getArtifactType())) {
+            if (request.getCrossword() == null) {
+                throw new CrosswordValidationException("Du lieu ban nhap Crossword khong duoc de trong");
+            }
+            validateCrosswordRegenerateDraft(request.getCrossword(), questionIndex);
+            String previewContentJson = callPythonCrosswordRegenerate(
+                    artifact.getLecture().getFilePath(), questionIndex, request);
+            log.info(
+                    "Regenerate preview Crossword thanh cong, khong ghi database - artifact ID: {}, index: {}",
+                    artifactId, questionIndex);
+            return mapToPreviewResponse(artifact, previewContentJson);
+        }
 
         try {
             AiGameResponse newQuestionResponse = callPythonAiServiceForRegenerate(
@@ -313,6 +360,115 @@ public class GameArtifactServiceImpl implements GameArtifactService {
         }
     }
 
+    private void validateCrosswordRegenerateDraft(
+            CrosswordRegenerateDraftRequest draft, int selectedIndex) {
+        if (draft.getSize() == null || !Set.of(10, 12, 15).contains(draft.getSize())) {
+            throw new CrosswordValidationException("Crossword size phai la 10, 12 hoac 15");
+        }
+        if (draft.getEntries() == null || draft.getEntries().size() < 2) {
+            throw new CrosswordValidationException("Crossword phai co it nhat 2 clue-answer");
+        }
+        if (selectedIndex < 0 || selectedIndex >= draft.getEntries().size()) {
+            throw new CrosswordValidationException("Vi tri clue-answer can regenerate khong hop le");
+        }
+
+        Set<String> answers = new HashSet<>();
+        for (int index = 0; index < draft.getEntries().size(); index++) {
+            if (index == selectedIndex) {
+                continue;
+            }
+            CrosswordDraftEntryRequest entry = draft.getEntries().get(index);
+            if (entry == null) {
+                throw new CrosswordValidationException("Clue-answer khong duoc de trong");
+            }
+            String answer = entry.getAnswer() == null
+                    ? ""
+                    : entry.getAnswer().replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+            String clue = entry.getClue() == null ? "" : entry.getClue().trim();
+            if (answer.length() < 3 || answer.length() > 12 || !answer.matches("^[\\p{L}]+$")) {
+                throw new CrosswordValidationException(
+                        "Cac answer khac muc dang regenerate phai gom 3-12 chu cai");
+            }
+            if (clue.length() < 5) {
+                throw new CrosswordValidationException(
+                        "Cac clue khac muc dang regenerate phai co it nhat 5 ky tu");
+            }
+            if (!answers.add(answer)) {
+                throw new CrosswordValidationException("Cac answer khong duoc trung nhau");
+            }
+        }
+    }
+
+    private String callPythonCrosswordRebuild(CrosswordRebuildRequest request) {
+        try {
+            String responseBody = webClient.post()
+                    .uri(pythonCrosswordRebuildUrl)
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .bodyValue(request)
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+            return extractCrosswordPreview(responseBody);
+        } catch (Exception e) {
+            log.error("Strict rebuild Crossword that bai: {}", e.getMessage(), e);
+            throw new CrosswordValidationException(
+                    "Khong the dung lai luoi Crossword. Hay kiem tra cac dap an va thu lai.", e);
+        }
+    }
+
+    private String callPythonCrosswordRegenerate(
+            String filePath, int questionIndex, RegenerateQuestionRequest request) {
+        try {
+            byte[] fileBytes = Files.readAllBytes(Paths.get(filePath));
+            org.springframework.core.io.ByteArrayResource resource =
+                    new org.springframework.core.io.ByteArrayResource(fileBytes) {
+                        @Override
+                        public String getFilename() {
+                            return Paths.get(filePath).getFileName().toString();
+                        }
+                    };
+
+            Map<String, Object> draft = new LinkedHashMap<>();
+            draft.put("size", request.getCrossword().getSize());
+            draft.put("entries", request.getCrossword().getEntries());
+            draft.put("entry_index", questionIndex);
+            draft.put("question_context", request.getQuestionContext() == null ? "" : request.getQuestionContext());
+            draft.put("difficulty", request.getDifficulty() == null ? "Trung binh" : request.getDifficulty());
+            draft.put("language", request.getLanguage() == null ? "Tieng Viet" : request.getLanguage());
+
+            org.springframework.http.client.MultipartBodyBuilder builder =
+                    new org.springframework.http.client.MultipartBodyBuilder();
+            builder.part("file", resource);
+            builder.part("draft_json", objectMapper.writeValueAsString(draft));
+
+            String responseBody = webClient.post()
+                    .uri(pythonCrosswordRegenerateUrl)
+                    .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
+                    .body(org.springframework.web.reactive.function.BodyInserters.fromMultipartData(builder.build()))
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+            return extractCrosswordPreview(responseBody);
+        } catch (CrosswordValidationException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Regenerate preview Crossword that bai: {}", e.getMessage(), e);
+            throw new CrosswordValidationException(
+                    "Khong the sinh lai clue-answer hoac dung luoi preview.", e);
+        }
+    }
+
+    private String extractCrosswordPreview(String responseBody) throws IOException {
+        if (responseBody == null || responseBody.isBlank()) {
+            throw new CrosswordValidationException("Python AI khong tra ve preview Crossword");
+        }
+        JsonNode response = objectMapper.readTree(responseBody);
+        if (!response.path("success").asBoolean(false) || response.path("data").isMissingNode()) {
+            throw new CrosswordValidationException("Python AI tra ve preview Crossword khong hop le");
+        }
+        return objectMapper.writeValueAsString(response.get("data"));
+    }
+
     private AiGameResponse callPythonAiServiceForRegenerate(
             String filePath, String title, int numQuestions, int timePerQuestion,
             String difficulty, String language, String focusArea) throws IOException {
@@ -360,6 +516,19 @@ public class GameArtifactServiceImpl implements GameArtifactService {
                 .title(artifact.getTitle())
                 .artifactType(artifact.getArtifactType())
                 .contentJson(artifact.getContentJson())
+                .lectureTitle(artifact.getLecture().getTitle())
+                .createdAt(artifact.getCreatedAt())
+                .updatedAt(artifact.getUpdatedAt())
+                .build();
+    }
+
+    private ArtifactDetailResponse mapToPreviewResponse(
+            GameArtifact artifact, String previewContentJson) {
+        return ArtifactDetailResponse.builder()
+                .id(artifact.getId())
+                .title(artifact.getTitle())
+                .artifactType(artifact.getArtifactType())
+                .contentJson(previewContentJson)
                 .lectureTitle(artifact.getLecture().getTitle())
                 .createdAt(artifact.getCreatedAt())
                 .updatedAt(artifact.getUpdatedAt())

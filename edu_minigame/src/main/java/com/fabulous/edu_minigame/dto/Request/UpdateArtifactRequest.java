@@ -1,5 +1,6 @@
 package com.fabulous.edu_minigame.dto.Request;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
@@ -10,4 +11,7 @@ public class UpdateArtifactRequest {
 
     @NotBlank(message = "Content JSON khong duoc de trong")
     private String contentJson;
+
+    @Valid
+    private CrosswordRebuildRequest crossword;
 }

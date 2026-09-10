@@ -140,3 +140,42 @@ export interface MatchingGame {
   time_limit_seconds: number;
   pairs: MatchingPair[];
 }
+
+export interface CrosswordDraftEntry {
+  answer: string;
+  clue: string;
+}
+
+export interface CrosswordCell {
+  row: number;
+  col: number;
+  letter: string;
+  clue_id?: number | null;
+  is_start: boolean;
+}
+
+export interface CrosswordClue extends CrosswordDraftEntry {
+  id: number;
+  direction: 'ACROSS' | 'DOWN';
+  number: number;
+  start_row: number;
+  start_col: number;
+}
+
+export interface CrosswordContent {
+  size: 10 | 12 | 15;
+  grid: CrosswordCell[];
+  clues: CrosswordClue[];
+}
+
+export interface CrosswordDraft {
+  size: number;
+  entries: CrosswordDraftEntry[];
+}
+
+export interface RegenerateQuestionRequest {
+  questionContext?: string;
+  difficulty?: string;
+  language?: string;
+  crossword?: CrosswordDraft;
+}

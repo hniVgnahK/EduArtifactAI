@@ -150,6 +150,107 @@ class CrosswordClue(BaseModel):
         return v.upper().replace(" ", "")
 
 
+class CrosswordDraftEntry(BaseModel):
+    """Cap dap an-goi y do giao vien chinh sua trong HITL editor."""
+    answer: str = Field(min_length=3, max_length=12, description="Dap an 3-12 chu cai")
+    clue: str = Field(min_length=5, description="Noi dung goi y")
+
+    @field_validator("answer", mode="before")
+    @classmethod
+    def normalize_answer(cls, value: str) -> str:
+        normalized = "".join(value.strip().upper().split())
+        if not normalized.isalpha():
+            raise ValueError("Answer chi duoc chua chu cai")
+        return normalized
+
+    @field_validator("clue", mode="before")
+    @classmethod
+    def normalize_clue(cls, value: str) -> str:
+        return value.strip()
+
+
+class CrosswordRebuildRequest(BaseModel):
+    """Request dung lai toan bo luoi tu ban nhap hien tai."""
+    size: int = Field(description="Kich thuoc luoi 10, 12 hoac 15")
+    entries: List[CrosswordDraftEntry] = Field(min_length=2)
+
+    @field_validator("size")
+    @classmethod
+    def validate_size(cls, value: int) -> int:
+        if value not in {10, 12, 15}:
+            raise ValueError("Size phai la 10, 12 hoac 15")
+        return value
+
+    @field_validator("entries", mode="after")
+    @classmethod
+    def validate_unique_answers(cls, entries: List[CrosswordDraftEntry]) -> List[CrosswordDraftEntry]:
+        answers = [entry.answer for entry in entries]
+        if len(answers) != len(set(answers)):
+            raise ValueError("Cac answer khong duoc trung nhau")
+        return entries
+
+
+class CrosswordRegenerateEntry(BaseModel):
+    """Entry tam; rieng muc dang regenerate co the de trong."""
+    answer: str = ""
+    clue: str = ""
+
+    @field_validator("answer", mode="before")
+    @classmethod
+    def normalize_answer(cls, value: str) -> str:
+        return "".join(value.strip().upper().split())
+
+    @field_validator("clue", mode="before")
+    @classmethod
+    def normalize_clue(cls, value: str) -> str:
+        return value.strip()
+
+
+class CrosswordRegenerateRequest(BaseModel):
+    """Request tao lai mot cap clue-answer va rebuild preview."""
+    size: int
+    entries: List[CrosswordRegenerateEntry] = Field(min_length=2)
+    entry_index: int = Field(ge=0)
+    question_context: str = Field(default="")
+    difficulty: str = Field(default="Trung binh")
+    language: str = Field(default="Tieng Viet")
+
+    @field_validator("size")
+    @classmethod
+    def validate_size(cls, value: int) -> int:
+        if value not in {10, 12, 15}:
+            raise ValueError("Size phai la 10, 12 hoac 15")
+        return value
+
+    def model_post_init(self, __context: object) -> None:
+        if self.entry_index >= len(self.entries):
+            raise ValueError("entry_index nam ngoai danh sach entries")
+        validated_answers: List[str] = []
+        for index, entry in enumerate(self.entries):
+            if index == self.entry_index:
+                continue
+            validated = CrosswordDraftEntry.model_validate(entry.model_dump())
+            self.entries[index] = CrosswordRegenerateEntry(**validated.model_dump())
+            validated_answers.append(validated.answer)
+        if len(validated_answers) != len(set(validated_answers)):
+            raise ValueError("Cac answer khong duoc trung nhau")
+
+
+class CrosswordPreviewData(BaseModel):
+    """Du lieu preview Crossword da duoc strict rebuild."""
+    size: int
+    grid: List[CrosswordCell]
+    clues: List[CrosswordClue]
+
+
+class CrosswordPreviewResponse(BaseModel):
+    """Wrapper response chuan cho cac API preview noi bo."""
+    success: bool = True
+    message: str
+    data: CrosswordPreviewData
+    timestamp: str
+
+
 class AICrosswordResponse(BaseModel):
     """Response cho Crossword Game - tuong thich voi AiGameResponse.java."""
     title: str = Field(..., min_length=1, description="Tieu de Crossword")

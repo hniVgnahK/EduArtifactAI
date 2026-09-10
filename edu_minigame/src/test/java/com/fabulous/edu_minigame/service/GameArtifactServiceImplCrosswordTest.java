@@ -1,0 +1,145 @@
+package com.fabulous.edu_minigame.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fabulous.edu_minigame.dto.Request.CrosswordDraftEntryRequest;
+import com.fabulous.edu_minigame.dto.Request.CrosswordRegenerateDraftRequest;
+import com.fabulous.edu_minigame.dto.Request.CrosswordRebuildRequest;
+import com.fabulous.edu_minigame.dto.Request.RegenerateQuestionRequest;
+import com.fabulous.edu_minigame.dto.Request.UpdateArtifactRequest;
+import com.fabulous.edu_minigame.dto.Response.ArtifactDetailResponse;
+import com.fabulous.edu_minigame.entity.GameArtifact;
+import com.fabulous.edu_minigame.entity.Lecture;
+import com.fabulous.edu_minigame.repository.GameArtifactRepository;
+import com.fabulous.edu_minigame.repository.LectureRepository;
+import com.fabulous.edu_minigame.repository.UserRepository;
+import com.fabulous.edu_minigame.service.impl.GameArtifactServiceImpl;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class GameArtifactServiceImplCrosswordTest {
+    private static final String PREVIEW_JSON = """
+            {"success":true,"message":"ok","data":{"size":10,"grid":[],"clues":[
+            {"id":1,"direction":"ACROSS","number":1,"clue":"Ngon ngu lap trinh pho bien","answer":"PYTHON","start_row":5,"start_col":2},
+            {"id":2,"direction":"DOWN","number":2,"clue":"Mon hoc nghien cuu cac con so","answer":"TOAN","start_row":5,"start_col":4}
+            ]},"timestamp":"2026-09-10T00:00:00Z"}
+            """;
+
+    @TempDir
+    Path tempDir;
+
+    @Test
+    void regenerateCrosswordReturnsPreviewWithoutSaving() throws Exception {
+        TestContext context = createContext();
+        Path lectureFile = Files.writeString(tempDir.resolve("lecture.txt"), "lecture");
+        GameArtifact artifact = createArtifact(context.artifactId(), lectureFile);
+        when(context.artifactRepository().findById(context.artifactId())).thenReturn(Optional.of(artifact));
+
+        ArtifactDetailResponse response = context.service().regenerateSingleQuestion(
+                context.artifactId(), 0, regenerateRequest());
+
+        assertEquals("CROSSWORD", response.getArtifactType());
+        assertEquals(10, context.objectMapper().readTree(response.getContentJson()).get("size").asInt());
+        verify(context.artifactRepository(), never()).save(any(GameArtifact.class));
+    }
+
+    @Test
+    void updateCrosswordSavesOnlyRebuiltContent() throws Exception {
+        TestContext context = createContext();
+        GameArtifact artifact = createArtifact(context.artifactId(), tempDir.resolve("unused.txt"));
+        when(context.artifactRepository().findById(context.artifactId())).thenReturn(Optional.of(artifact));
+        when(context.artifactRepository().save(any(GameArtifact.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        UpdateArtifactRequest request = new UpdateArtifactRequest();
+        request.setTitle("Crossword da duyet");
+        request.setContentJson("{\"untrusted\":true}");
+        request.setCrossword(draft());
+
+        ArtifactDetailResponse response = context.service().updateArtifact(context.artifactId(), request);
+
+        assertEquals("Crossword da duyet", response.getTitle());
+        assertEquals(10, context.objectMapper().readTree(response.getContentJson()).get("size").asInt());
+        verify(context.artifactRepository()).save(artifact);
+    }
+
+    private TestContext createContext() {
+        GameArtifactRepository artifactRepository = mock(GameArtifactRepository.class);
+        ObjectMapper objectMapper = new ObjectMapper();
+        WebClient webClient = WebClient.builder().exchangeFunction(request -> Mono.just(
+                ClientResponse.create(HttpStatus.OK)
+                        .header("Content-Type", "application/json")
+                        .body(PREVIEW_JSON)
+                        .build())).build();
+        GameArtifactServiceImpl service = new GameArtifactServiceImpl(
+                mock(LectureRepository.class), artifactRepository, mock(UserRepository.class),
+                webClient, objectMapper);
+        ReflectionTestUtils.setField(service, "pythonCrosswordRebuildUrl", "http://python/rebuild");
+        ReflectionTestUtils.setField(service, "pythonCrosswordRegenerateUrl", "http://python/regenerate");
+        return new TestContext(service, artifactRepository, objectMapper, UUID.randomUUID());
+    }
+
+    private GameArtifact createArtifact(UUID artifactId, Path lectureFile) {
+        Lecture lecture = new Lecture();
+        lecture.setTitle("Lecture");
+        lecture.setFilePath(lectureFile.toString());
+        GameArtifact artifact = new GameArtifact();
+        artifact.setId(artifactId);
+        artifact.setTitle("Crossword");
+        artifact.setArtifactType("CROSSWORD");
+        artifact.setContentJson("{\"size\":10,\"grid\":[],\"clues\":[]}");
+        artifact.setLecture(lecture);
+        return artifact;
+    }
+
+    private RegenerateQuestionRequest regenerateRequest() {
+        RegenerateQuestionRequest request = new RegenerateQuestionRequest();
+        request.setQuestionContext("Khai niem cot loi");
+        request.setDifficulty("Trung binh");
+        request.setLanguage("Tieng Viet");
+        CrosswordRebuildRequest strictDraft = draft();
+        strictDraft.getEntries().get(0).setAnswer("");
+        strictDraft.getEntries().get(0).setClue("");
+        CrosswordRegenerateDraftRequest regenerateDraft = new CrosswordRegenerateDraftRequest();
+        regenerateDraft.setSize(strictDraft.getSize());
+        regenerateDraft.setEntries(strictDraft.getEntries());
+        request.setCrossword(regenerateDraft);
+        return request;
+    }
+
+    private CrosswordRebuildRequest draft() {
+        CrosswordDraftEntryRequest first = new CrosswordDraftEntryRequest();
+        first.setAnswer("PYTHON");
+        first.setClue("Ngon ngu lap trinh pho bien");
+        CrosswordDraftEntryRequest second = new CrosswordDraftEntryRequest();
+        second.setAnswer("TOAN");
+        second.setClue("Mon hoc nghien cuu cac con so");
+        CrosswordRebuildRequest draft = new CrosswordRebuildRequest();
+        draft.setSize(10);
+        draft.setEntries(List.of(first, second));
+        return draft;
+    }
+
+    private record TestContext(
+            GameArtifactServiceImpl service,
+            GameArtifactRepository artifactRepository,
+            ObjectMapper objectMapper,
+            UUID artifactId) {
+    }
+}

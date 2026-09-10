@@ -1,9 +1,16 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { apiService } from '../../services/api';
-import type { GameArtifact, SpeedQuizQuestion, MatchingPair } from '../../types';
+import type {
+  CrosswordContent,
+  CrosswordDraftEntry,
+  GameArtifact,
+  MatchingPair,
+  SpeedQuizQuestion,
+} from '../../types';
 import QuestionEditor from '../../components/editor/QuestionEditor';
 import PairEditor from '../../components/editor/PairEditor';
+import CrosswordEditor from '../../components/editor/CrosswordEditor';
 import LivePreview from '../../components/editor/LivePreview';
 
 /**
@@ -17,6 +24,11 @@ export default function ArtifactEditorPage() {
   const [title, setTitle] = useState('');
   const [questions, setQuestions] = useState<SpeedQuizQuestion[]>([]);
   const [pairs, setPairs] = useState<MatchingPair[]>([]);
+  const [crosswordSize, setCrosswordSize] = useState(10);
+  const [crosswordEntries, setCrosswordEntries] = useState<CrosswordDraftEntry[]>([]);
+  const [crosswordPreview, setCrosswordPreview] = useState<CrosswordContent | null>(null);
+  const [crosswordPreviewStale, setCrosswordPreviewStale] = useState(false);
+  const [regeneratingCrosswordIndex, setRegeneratingCrosswordIndex] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
@@ -45,10 +57,22 @@ export default function ArtifactEditorPage() {
         questionsData = parsed.questions || [];
         setQuestions(questionsData);
         setPairs([]);
+        setCrosswordEntries([]);
+        setCrosswordPreview(null);
       } else if (data.artifactType === 'MATCHING_PAIR') {
         pairsData = parsed.pairs || [];
         setPairs(pairsData);
         setQuestions([]);
+        setCrosswordEntries([]);
+        setCrosswordPreview(null);
+      } else if (data.artifactType === 'CROSSWORD') {
+        const crossword = parsed as CrosswordContent;
+        setCrosswordSize(crossword.size);
+        setCrosswordEntries(crossword.clues.map(({ answer, clue }) => ({ answer, clue })));
+        setCrosswordPreview(crossword);
+        setCrosswordPreviewStale(false);
+        setQuestions([]);
+        setPairs([]);
       }
 
       setArtifact(data);
@@ -68,6 +92,13 @@ export default function ArtifactEditorPage() {
     if (artifact?.artifactType === 'MATCHING_PAIR') {
       return JSON.stringify({ pairs });
     }
+    if (artifact?.artifactType === 'CROSSWORD') {
+      return JSON.stringify(crosswordPreview ?? {
+        size: crosswordSize,
+        grid: [],
+        clues: [],
+      });
+    }
     return JSON.stringify({ questions });
   };
 
@@ -78,7 +109,22 @@ export default function ArtifactEditorPage() {
     setSuccess('');
 
     try {
-      await apiService.updateArtifact(id, title, buildContentJson());
+      const crosswordDraft = artifact?.artifactType === 'CROSSWORD'
+        ? { size: crosswordSize, entries: crosswordEntries }
+        : undefined;
+      const response = await apiService.updateArtifact(
+        id,
+        title,
+        buildContentJson(),
+        crosswordDraft,
+      );
+      if (artifact?.artifactType === 'CROSSWORD') {
+        const rebuilt = JSON.parse(response.data.contentJson) as CrosswordContent;
+        setCrosswordPreview(rebuilt);
+        setCrosswordEntries(rebuilt.clues.map(({ answer, clue }) => ({ answer, clue })));
+        setCrosswordPreviewStale(false);
+      }
+      setArtifact(response.data);
       setSuccess('Luu thay doi thanh cong!');
       setHasUnsavedChanges(false);
     } catch (err) {
@@ -161,6 +207,60 @@ export default function ArtifactEditorPage() {
       { id: prev.length + 1, term: '', definition: '' },
     ]);
     setHasUnsavedChanges(true);
+  };
+
+  const markCrosswordDraftChanged = () => {
+    setHasUnsavedChanges(true);
+    setCrosswordPreviewStale(true);
+    setSuccess('');
+  };
+
+  const handleCrosswordChange = (index: number, updated: CrosswordDraftEntry) => {
+    setCrosswordEntries((previous) => {
+      const next = [...previous];
+      next[index] = updated;
+      return next;
+    });
+    markCrosswordDraftChanged();
+  };
+
+  const handleCrosswordDelete = (index: number) => {
+    if (!confirm('Xoa clue-answer nay?')) return;
+    setCrosswordEntries((previous) => previous.filter((_, currentIndex) => currentIndex !== index));
+    markCrosswordDraftChanged();
+  };
+
+  const handleAddCrosswordEntry = () => {
+    setCrosswordEntries((previous) => [...previous, { answer: '', clue: '' }]);
+    markCrosswordDraftChanged();
+  };
+
+  const handleCrosswordRegenerate = async (
+    index: number,
+    options: { questionContext: string; difficulty: string; language: string },
+  ) => {
+    if (!id) return false;
+    setRegeneratingCrosswordIndex(index);
+    setError('');
+    setSuccess('');
+    try {
+      const response = await apiService.regenerateQuestion(id, index, {
+        ...options,
+        crossword: { size: crosswordSize, entries: crosswordEntries },
+      });
+      const preview = JSON.parse(response.data.contentJson) as CrosswordContent;
+      setCrosswordPreview(preview);
+      setCrosswordEntries(preview.clues.map(({ answer, clue }) => ({ answer, clue })));
+      setCrosswordPreviewStale(false);
+      setHasUnsavedChanges(true);
+      setSuccess('Da tao lai clue-answer va preview. Hay luu de xac nhan thay doi.');
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Loi khi regenerate Crossword');
+      return false;
+    } finally {
+      setRegeneratingCrosswordIndex(null);
+    }
   };
 
   if (isLoading) {
@@ -351,6 +451,18 @@ export default function ArtifactEditorPage() {
               </div>
             )}
 
+            {artifact.artifactType === 'CROSSWORD' && (
+              <CrosswordEditor
+                size={crosswordSize}
+                entries={crosswordEntries}
+                regeneratingIndex={regeneratingCrosswordIndex}
+                onChange={handleCrosswordChange}
+                onDelete={handleCrosswordDelete}
+                onAdd={handleAddCrosswordEntry}
+                onRegenerate={handleCrosswordRegenerate}
+              />
+            )}
+
             {/* Actions */}
             <div className="bg-white rounded-xl shadow-sm p-6 flex gap-3">
               <button
@@ -392,6 +504,8 @@ export default function ArtifactEditorPage() {
               title={title}
               questions={questions}
               pairs={pairs}
+              crossword={crosswordPreview}
+              crosswordPreviewStale={crosswordPreviewStale}
             />
           </div>
         </div>

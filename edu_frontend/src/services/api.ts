@@ -11,6 +11,8 @@ import type {
   CreateRoomRequest,
   RoomQuestions,
   ScoreUpdateRequest,
+  CrosswordDraft,
+  RegenerateQuestionRequest,
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
@@ -100,11 +102,13 @@ class ApiService {
   async updateArtifact(
     id: string,
     title: string,
-    contentJson: string
+    contentJson: string,
+    crossword?: CrosswordDraft
   ): Promise<ApiResponse<GameArtifact>> {
     const response = await this.client.put<ApiResponse<GameArtifact>>(`/artifacts/${id}`, {
       title,
       contentJson,
+      crossword,
     });
     return response.data;
   }
@@ -118,7 +122,7 @@ class ApiService {
   async regenerateQuestion(
     id: string,
     questionIndex: number,
-    request: { questionContext?: string; difficulty?: string; language?: string }
+    request: RegenerateQuestionRequest
   ): Promise<ApiResponse<GameArtifact>> {
     const response = await this.client.post<ApiResponse<GameArtifact>>(
       `/artifacts/${id}/regenerate/${questionIndex}`,

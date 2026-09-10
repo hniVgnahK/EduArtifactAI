@@ -1,10 +1,13 @@
-import type { SpeedQuizQuestion, MatchingPair } from '../../types';
+import type { CrosswordContent, MatchingPair, SpeedQuizQuestion } from '../../types';
+import CrosswordPreview from './CrosswordPreview';
 
 interface LivePreviewProps {
   artifactType: string;
   title: string;
   questions: SpeedQuizQuestion[];
   pairs: MatchingPair[];
+  crossword: CrosswordContent | null;
+  crosswordPreviewStale: boolean;
 }
 
 /**
@@ -16,6 +19,8 @@ export default function LivePreview({
   title,
   questions,
   pairs,
+  crossword,
+  crosswordPreviewStale,
 }: LivePreviewProps) {
   if (artifactType === 'SPEED_QUIZ') {
     return (
@@ -97,6 +102,21 @@ export default function LivePreview({
             ))}
           </div>
         )}
+      </div>
+    );
+  }
+
+  if (artifactType === 'CROSSWORD') {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-xl bg-gradient-to-r from-primary-fixed to-secondary-fixed p-4">
+          <p className="text-xs font-medium uppercase text-primary">Crossword Preview</p>
+          <h3 className="text-lg font-bold text-on-surface">{title || '(Chua co tieu de)'}</h3>
+          <p className="mt-1 text-sm text-on-surface-variant">
+            {crossword?.clues.length ?? 0} clue-answer
+          </p>
+        </div>
+        <CrosswordPreview content={crossword} isStale={crosswordPreviewStale} />
       </div>
     );
   }
