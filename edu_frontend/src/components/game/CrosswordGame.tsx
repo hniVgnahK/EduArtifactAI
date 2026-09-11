@@ -57,7 +57,10 @@ export default function CrosswordGame({
   const [crosswordData, setCrosswordData] = useState<CrosswordData | null>(null);
   const [userAnswers, setUserAnswers] = useState<Record<number, string>>({});
   const [correctWords, setCorrectWords] = useState<Set<number>>(new Set());
+  const [incorrectWords, setIncorrectWords] = useState<Set<number>>(new Set());
+  const [scoreExcludedWords, setScoreExcludedWords] = useState<Set<number>>(new Set());
   const [score, setScore] = useState(0);
+  const [finalWordsCorrect, setFinalWordsCorrect] = useState(0);
   const [timeLeft, setTimeLeft] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -153,42 +156,90 @@ export default function CrosswordGame({
       ...prev,
       [clueId]: value.toUpperCase()
     }));
+
+    // Trang thai tinh diem khong duoc reset de ngan viec sua dap an roi nhan lai diem da bi loai.
+    setCorrectWords(prev => {
+      if (!prev.has(clueId)) return prev;
+      const next = new Set(prev);
+      next.delete(clueId);
+      return next;
+    });
+    setIncorrectWords(prev => {
+      if (!prev.has(clueId)) return prev;
+      const next = new Set(prev);
+      next.delete(clueId);
+      return next;
+    });
   };
 
-  const checkAnswers = () => {
+  const performCheck = () => {
     if (!crosswordData) return;
 
     const newCorrectWords = new Set<number>();
+    const newIncorrectWords = new Set<number>();
+    const newlyExcludedIds: number[] = [];
+
     crosswordData.clues.forEach(clue => {
-      const userAnswer = userAnswers[clue.id]?.trim();
+      const userAnswer = (userAnswers[clue.id] || '').trim();
+      if (userAnswer.length === 0) {
+        return;
+      }
       if (userAnswer === clue.answer) {
         newCorrectWords.add(clue.id);
+        newlyExcludedIds.push(clue.id);
+      } else if (userAnswer.length === clue.answer.length) {
+        newIncorrectWords.add(clue.id);
       }
+      // Con lai la dien dang do (chua du ky tu) -> giu trung tinh
     });
-    
+
     setCorrectWords(newCorrectWords);
+    setIncorrectWords(newIncorrectWords);
+    setScoreExcludedWords(prev => {
+      const next = new Set(prev);
+      newlyExcludedIds.forEach(id => next.add(id));
+      return next;
+    });
   };
 
-  const calculateScore = (): number => {
-    const wordsCorrect = correctWords.size;
-    const timeBonus = Math.floor(timeLeft / 10);
-    return (wordsCorrect * POINTS_PER_WORD) + (timeBonus * POINTS_PER_10_SECONDS_LEFT);
+  /**
+   * Nhac giao vien/hoc sinh truoc khi kiem tra: tu dang dung se khong duoc tinh diem khi nop bai.
+   */
+  const handleCheckClick = () => {
+    const confirmed = window.confirm(
+      'Sau khi kiểm tra, các từ đang điền đúng sẽ không được tính điểm khi nộp bài. Bạn có muốn tiếp tục kiểm tra không?'
+    );
+    if (confirmed) {
+      performCheck();
+    }
   };
 
   const submitScore = async () => {
-    if (hasSubmitted) return;
-    
-    // Final check
-    checkAnswers();
-    
-    const finalScore = calculateScore();
+    if (hasSubmitted || !crosswordData) return;
+
+    // Tinh diem truc tiep tu dap an hien tai (khong dua vao correctWords vi state co the chua kip cap nhat).
+    let wordsCorrectForScore = 0;
+    let wordsCorrectTotal = 0;
+    crosswordData.clues.forEach(clue => {
+      const userAnswer = (userAnswers[clue.id] || '').trim();
+      if (userAnswer === clue.answer) {
+        wordsCorrectTotal += 1;
+        if (!scoreExcludedWords.has(clue.id)) {
+          wordsCorrectForScore += 1;
+        }
+      }
+    });
+
+    const timeBonus = Math.floor(timeLeft / 10);
+    const finalScore = (wordsCorrectForScore * POINTS_PER_WORD) + (timeBonus * POINTS_PER_10_SECONDS_LEFT);
     setScore(finalScore);
+    setFinalWordsCorrect(wordsCorrectTotal);
     setHasSubmitted(true);
 
     try {
       await apiService.updateScore(participantId, {
         scoreIncrease: finalScore,
-        newStreak: correctWords.size,
+        newStreak: wordsCorrectTotal,
       });
       setIsGameOver(true);
       fetchLeaderboard();
@@ -211,6 +262,48 @@ export default function CrosswordGame({
     }
   }, [roomCode]);
 
+  /**
+   * Xac dinh cac (clueId, viTriKyTu) di qua moi o luoi, dung de to mau va lay ky tu
+   * nguoi choi da go tai o giao nhau ma khong can them field moi tu backend.
+   */
+  const buildCellClueEntries = (clues: CrosswordClue[]) => {
+    const map: Record<string, { clueId: number; charIndex: number }[]> = {};
+    clues.forEach(clue => {
+      const length = clue.answer.length;
+      for (let i = 0; i < length; i++) {
+        const row = clue.direction === 'ACROSS' ? clue.start_row : clue.start_row + i;
+        const col = clue.direction === 'ACROSS' ? clue.start_col + i : clue.start_col;
+        const key = `${row}-${col}`;
+        if (!map[key]) map[key] = [];
+        map[key].push({ clueId: clue.id, charIndex: i });
+      }
+    });
+    return map;
+  };
+
+  // Uu tien do (co tu sai) > xanh (co tu dung) > trung tinh, theo dung thoa thuan voi giao vien.
+  const getCellStatus = (entries: { clueId: number; charIndex: number }[]): 'correct' | 'incorrect' | 'neutral' => {
+    if (entries.some(e => incorrectWords.has(e.clueId))) return 'incorrect';
+    if (entries.some(e => correctWords.has(e.clueId))) return 'correct';
+    return 'neutral';
+  };
+
+  // Chi hien ky tu khi tu da duoc kiem tra; tu sai hien dung ky tu nguoi choi go (khong lo dap an).
+  const getCellDisplayLetter = (
+    cell: CrosswordCell,
+    entries: { clueId: number; charIndex: number }[],
+    status: 'correct' | 'incorrect' | 'neutral'
+  ): string => {
+    if (status === 'correct') return cell.letter;
+    if (status === 'incorrect') {
+      const entry = entries.find(e => incorrectWords.has(e.clueId));
+      if (!entry) return '';
+      const typed = userAnswers[entry.clueId] || '';
+      return typed[entry.charIndex] || '';
+    }
+    return '';
+  };
+
   // Render grid helper
   const renderGrid = () => {
     if (!crosswordData) return null;
@@ -220,38 +313,49 @@ export default function CrosswordGame({
     grid.forEach(cell => {
       gridMap[`${cell.row}-${cell.col}`] = cell;
     });
+    const cellClueEntries = buildCellClueEntries(clues);
 
     const rows = [];
     for (let r = 0; r < size; r++) {
       const cells = [];
       for (let c = 0; c < size; c++) {
-        const cell = gridMap[`${r}-${c}`];
+        const key = `${r}-${c}`;
+        const cell = gridMap[key];
         
         if (cell) {
           // Find clue number for this cell
           const clue = clues.find(cl => cl.start_row === r && cl.start_col === c);
           const clueNumber = clue?.number;
-          
+          const entries = cellClueEntries[key] || [];
+          const status = getCellStatus(entries);
+          const displayLetter = getCellDisplayLetter(cell, entries, status);
+
+          const cellStyle =
+            status === 'correct'
+              ? 'border-green-500 bg-green-50 text-green-700'
+              : status === 'incorrect'
+                ? 'border-red-500 bg-red-50 text-red-700'
+                : 'border-gray-400 bg-white text-gray-800';
+
           cells.push(
             <div
-              key={`${r}-${c}`}
-              className="relative w-10 h-10 border border-gray-400 bg-white"
+              key={key}
+              className={`relative w-10 h-10 border transition-colors ${cellStyle}`}
             >
               {clueNumber && (
                 <span className="absolute top-0 left-0 text-[8px] font-bold text-gray-600 pl-0.5">
                   {clueNumber}
                 </span>
               )}
-              <div className="w-full h-full flex items-center justify-center text-lg font-bold text-gray-800">
-                {/* Show letter only after checking */}
-                {correctWords.size > 0 && cell.letter}
+              <div className="w-full h-full flex items-center justify-center text-lg font-bold">
+                {displayLetter}
               </div>
             </div>
           );
         } else {
           cells.push(
             <div
-              key={`${r}-${c}`}
+              key={key}
               className="w-10 h-10 bg-gray-900"
             />
           );
@@ -312,7 +416,7 @@ export default function CrosswordGame({
               <p className="text-gray-300 mb-2">Điểm của bạn:</p>
               <p className="text-5xl font-bold text-cyan-400">{score}</p>
               <p className="text-sm text-gray-400 mt-2">
-                {correctWords.size}/{crosswordData?.clues.length} từ đúng
+                {finalWordsCorrect}/{crosswordData?.clues.length} từ đúng
               </p>
             </div>
 
@@ -374,7 +478,7 @@ export default function CrosswordGame({
               
               <div className="flex gap-3 justify-center">
                 <button
-                  onClick={checkAnswers}
+                  onClick={handleCheckClick}
                   disabled={hasSubmitted}
                   className="py-2 px-6 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white font-medium rounded-lg transition"
                 >
@@ -389,10 +493,17 @@ export default function CrosswordGame({
                 </button>
               </div>
 
-              {correctWords.size > 0 && (
+              <p className="mt-3 text-center text-xs text-amber-400">
+                Lưu ý: từ đang điền đúng tại thời điểm bấm "Kiểm tra" sẽ không được tính điểm khi nộp bài.
+              </p>
+
+              {(correctWords.size > 0 || incorrectWords.size > 0) && (
                 <div className="mt-4 text-center">
                   <p className="text-cyan-400 font-semibold">
                     {correctWords.size}/{crosswordData.clues.length} từ đúng
+                    {incorrectWords.size > 0 && (
+                      <span className="text-red-400"> · {incorrectWords.size} từ sai</span>
+                    )}
                   </p>
                 </div>
               )}
@@ -420,7 +531,11 @@ export default function CrosswordGame({
                         disabled={hasSubmitted}
                         placeholder={`(${clue.answer.length} chữ)`}
                         className={`w-full px-3 py-2 bg-slate-900 border rounded-lg text-white font-mono uppercase
-                          ${correctWords.has(clue.id) ? 'border-green-500' : 'border-slate-600'}
+                          ${correctWords.has(clue.id)
+                            ? 'border-green-500 text-green-400'
+                            : incorrectWords.has(clue.id)
+                              ? 'border-red-500 text-red-400'
+                              : 'border-slate-600'}
                           disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-cyan-500`}
                       />
                     </div>
@@ -444,7 +559,11 @@ export default function CrosswordGame({
                         disabled={hasSubmitted}
                         placeholder={`(${clue.answer.length} chữ)`}
                         className={`w-full px-3 py-2 bg-slate-900 border rounded-lg text-white font-mono uppercase
-                          ${correctWords.has(clue.id) ? 'border-green-500' : 'border-slate-600'}
+                          ${correctWords.has(clue.id)
+                            ? 'border-green-500 text-green-400'
+                            : incorrectWords.has(clue.id)
+                              ? 'border-red-500 text-red-400'
+                              : 'border-slate-600'}
                           disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-cyan-500`}
                       />
                     </div>
