@@ -10,14 +10,15 @@ import ArtifactEditorPage from './pages/dashboard/ArtifactEditorPage';
 import AnalyticsPage from './pages/dashboard/AnalyticsPage';
 import GameLobbyPage from './pages/game/GameLobbyPage';
 import GamePlayPage from './pages/game/GamePlayPage';
+import JoinGamePage from './pages/game/JoinGamePage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-100">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-white via-blue-50 to-purple-50">
+        <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-600 border-t-transparent"></div>
       </div>
     );
   }
@@ -33,13 +34,15 @@ function AppRoutes() {
   return (
     <Routes>
       {/* Public Routes */}
+      <Route path="/" element={<JoinGamePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/game/:code" element={<GameLobbyPage />} />
+      <Route path="/game/:code/play" element={<GamePlayPage />} />
 
       {/* Protected Routes */}
       <Route
-        path="/"
+        path="/dashboard"
         element={
           <ProtectedRoute>
             <DashboardPage />
@@ -78,7 +81,6 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route path="/game/:code/play" element={<GamePlayPage />} />
     </Routes>
   );
 }
