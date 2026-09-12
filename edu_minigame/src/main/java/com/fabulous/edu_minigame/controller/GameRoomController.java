@@ -111,8 +111,10 @@ public class GameRoomController {
             @RequestBody java.util.Map<String, Integer> scoreUpdate) {
         int scoreIncrease = scoreUpdate.getOrDefault("scoreIncrease", 0);
         int newStreak = scoreUpdate.getOrDefault("newStreak", 0);
-        log.debug("Cap nhat diem participant {} - increase={}, streak={}", participantId, scoreIncrease, newStreak);
-        ParticipantScoreResponse response = gameRoomService.updateScore(participantId, scoreIncrease, newStreak);
+        Integer timeSpent = scoreUpdate.get("timeSpent");
+        log.debug("Cap nhat diem participant {} - increase={}, streak={}, timeSpent={}", 
+                  participantId, scoreIncrease, newStreak, timeSpent);
+        ParticipantScoreResponse response = gameRoomService.updateScore(participantId, scoreIncrease, newStreak, timeSpent);
         return ResponseEntity.ok(ApiResponse.success("Cap nhat diem thanh cong", response));
     }
 

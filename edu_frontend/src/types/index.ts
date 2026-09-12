@@ -94,6 +94,8 @@ export interface ParticipantScore {
   score: number;
   streak: number;
   rank?: number;
+  submissionTime?: string;
+  timeSpent?: number;
 }
 
 export interface Leaderboard {
@@ -113,6 +115,7 @@ export interface RoomQuestions {
 export interface ScoreUpdateRequest {
   scoreIncrease: number;
   newStreak: number;
+  timeSpent?: number;
 }
 
 // Speed Quiz Question Structure

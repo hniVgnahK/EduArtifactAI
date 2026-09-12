@@ -55,4 +55,9 @@ public interface GameRoomService {
      * Update player score.
      */
     ParticipantScoreResponse updateScore(UUID participantId, int scoreIncrease, int newStreak);
+
+    /**
+     * Update player score with optional timeSpent.
+     */
+    ParticipantScoreResponse updateScore(UUID participantId, int scoreIncrease, int newStreak, Integer timeSpent);
 }

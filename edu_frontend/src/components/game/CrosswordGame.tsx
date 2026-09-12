@@ -40,14 +40,13 @@ interface CrosswordData {
 }
 
 const POINTS_PER_WORD = 10;
-const POINTS_PER_10_SECONDS_LEFT = 1;
 
 /**
  * Crossword Game Component
  * - Load crossword grid and clues from backend
  * - Handle cell input and navigation
  * - Validate answers
- * - Calculate score: 10 points/word + 1 point per 10 seconds remaining
+ * - Calculate score: 10 points per correct word
  */
 export default function CrosswordGame({
   roomCode,
@@ -56,9 +55,6 @@ export default function CrosswordGame({
 }: CrosswordGameProps) {
   const [crosswordData, setCrosswordData] = useState<CrosswordData | null>(null);
   const [userAnswers, setUserAnswers] = useState<Record<number, string>>({});
-  const [correctWords, setCorrectWords] = useState<Set<number>>(new Set());
-  const [incorrectWords, setIncorrectWords] = useState<Set<number>>(new Set());
-  const [scoreExcludedWords, setScoreExcludedWords] = useState<Set<number>>(new Set());
   const [score, setScore] = useState(0);
   const [finalWordsCorrect, setFinalWordsCorrect] = useState(0);
   const [timeLeft, setTimeLeft] = useState(0);
@@ -156,82 +152,34 @@ export default function CrosswordGame({
       ...prev,
       [clueId]: value.toUpperCase()
     }));
-
-    // Trang thai tinh diem khong duoc reset de ngan viec sua dap an roi nhan lai diem da bi loai.
-    setCorrectWords(prev => {
-      if (!prev.has(clueId)) return prev;
-      const next = new Set(prev);
-      next.delete(clueId);
-      return next;
-    });
-    setIncorrectWords(prev => {
-      if (!prev.has(clueId)) return prev;
-      const next = new Set(prev);
-      next.delete(clueId);
-      return next;
-    });
   };
 
-  const performCheck = () => {
-    if (!crosswordData) return;
-
-    const newCorrectWords = new Set<number>();
-    const newIncorrectWords = new Set<number>();
-    const newlyExcludedIds: number[] = [];
-
-    crosswordData.clues.forEach(clue => {
-      const userAnswer = (userAnswers[clue.id] || '').trim();
-      if (userAnswer.length === 0) {
-        return;
-      }
-      if (userAnswer === clue.answer) {
-        newCorrectWords.add(clue.id);
-        newlyExcludedIds.push(clue.id);
-      } else if (userAnswer.length === clue.answer.length) {
-        newIncorrectWords.add(clue.id);
-      }
-      // Con lai la dien dang do (chua du ky tu) -> giu trung tinh
-    });
-
-    setCorrectWords(newCorrectWords);
-    setIncorrectWords(newIncorrectWords);
-    setScoreExcludedWords(prev => {
-      const next = new Set(prev);
-      newlyExcludedIds.forEach(id => next.add(id));
-      return next;
-    });
-  };
-
-  /**
-   * Nhac giao vien/hoc sinh truoc khi kiem tra: tu dang dung se khong duoc tinh diem khi nop bai.
-   */
-  const handleCheckClick = () => {
+  const handleSubmitClick = () => {
     const confirmed = window.confirm(
-      'Sau khi kiểm tra, các từ đang điền đúng sẽ không được tính điểm khi nộp bài. Bạn có muốn tiếp tục kiểm tra không?'
+      'Bạn có chắc chắn muốn nộp bài không? Sau khi nộp bài, bạn sẽ không thể chỉnh sửa đáp án.'
     );
     if (confirmed) {
-      performCheck();
+      submitScore();
     }
   };
 
   const submitScore = async () => {
     if (hasSubmitted || !crosswordData) return;
 
-    // Tinh diem truc tiep tu dap an hien tai (khong dua vao correctWords vi state co the chua kip cap nhat).
-    let wordsCorrectForScore = 0;
+    // Tính thời gian đã sử dụng
+    const spentTime = crosswordData.time_limit_seconds - timeLeft;
+
+    // Tính điểm - So sánh case-insensitive
     let wordsCorrectTotal = 0;
     crosswordData.clues.forEach(clue => {
-      const userAnswer = (userAnswers[clue.id] || '').trim();
-      if (userAnswer === clue.answer) {
+      const userAnswer = (userAnswers[clue.id] || '').trim().toUpperCase();
+      const correctAnswer = clue.answer.toUpperCase();
+      if (userAnswer === correctAnswer) {
         wordsCorrectTotal += 1;
-        if (!scoreExcludedWords.has(clue.id)) {
-          wordsCorrectForScore += 1;
-        }
       }
     });
 
-    const timeBonus = Math.floor(timeLeft / 10);
-    const finalScore = (wordsCorrectForScore * POINTS_PER_WORD) + (timeBonus * POINTS_PER_10_SECONDS_LEFT);
+    const finalScore = wordsCorrectTotal * POINTS_PER_WORD;
     setScore(finalScore);
     setFinalWordsCorrect(wordsCorrectTotal);
     setHasSubmitted(true);
@@ -239,10 +187,9 @@ export default function CrosswordGame({
     try {
       await apiService.updateScore(participantId, {
         scoreIncrease: finalScore,
-        newStreak: wordsCorrectTotal,
+        newStreak: 0,
+        timeSpent: spentTime,
       });
-      setIsGameOver(true);
-      fetchLeaderboard();
     } catch (err) {
       console.error('Error submitting score:', err);
       setError('Không thể gửi điểm');
@@ -282,9 +229,34 @@ export default function CrosswordGame({
   };
 
   // Uu tien do (co tu sai) > xanh (co tu dung) > trung tinh, theo dung thoa thuan voi giao vien.
-  const getCellStatus = (entries: { clueId: number; charIndex: number }[]): 'correct' | 'incorrect' | 'neutral' => {
-    if (entries.some(e => incorrectWords.has(e.clueId))) return 'incorrect';
-    if (entries.some(e => correctWords.has(e.clueId))) return 'correct';
+  const getCellStatus = (entries: { clueId: number; charIndex: number }[]): 'correct' | 'incorrect' | 'neutral' | 'empty' => {
+    // Chỉ kiểm tra sau khi nộp bài
+    if (!hasSubmitted || !crosswordData) return 'neutral';
+    
+    let hasWrong = false;
+    let hasCorrect = false;
+    let hasEmpty = false;
+
+    entries.forEach(e => {
+      const clue = crosswordData.clues.find(c => c.id === e.clueId);
+      if (!clue) return;
+      
+      const userAnswer = (userAnswers[e.clueId] || '').trim().toUpperCase();
+      const correctAnswer = clue.answer.toUpperCase();
+      
+      if (userAnswer.length === 0 || userAnswer.length < correctAnswer.length) {
+        hasEmpty = true;
+      } else if (userAnswer === correctAnswer) {
+        hasCorrect = true;
+      } else {
+        hasWrong = true;
+      }
+    });
+
+    // Ưu tiên đỏ (sai) > vàng (trống) > xanh (đúng)
+    if (hasWrong) return 'incorrect';
+    if (hasEmpty) return 'empty';
+    if (hasCorrect) return 'correct';
     return 'neutral';
   };
 
@@ -292,14 +264,22 @@ export default function CrosswordGame({
   const getCellDisplayLetter = (
     cell: CrosswordCell,
     entries: { clueId: number; charIndex: number }[],
-    status: 'correct' | 'incorrect' | 'neutral'
-  ): string => {
-    if (status === 'correct') return cell.letter;
-    if (status === 'incorrect') {
-      const entry = entries.find(e => incorrectWords.has(e.clueId));
-      if (!entry) return '';
+    status: 'correct' | 'incorrect' | 'neutral' | 'empty'
+  ): string | { correct: string; wrong: string } => {
+    // Trước khi nộp bài: không hiển thị gì
+    if (!hasSubmitted) return '';
+
+    // Sau khi nộp bài: hiển thị đáp án
+    if (status === 'correct') {
+      return cell.letter;
+    } else if (status === 'incorrect') {
+      // Hiển thị chữ sai và chữ đúng
+      const entry = entries[0];
       const typed = userAnswers[entry.clueId] || '';
-      return typed[entry.charIndex] || '';
+      const wrongLetter = typed[entry.charIndex] || '';
+      return { correct: cell.letter, wrong: wrongLetter };
+    } else if (status === 'empty') {
+      return cell.letter;
     }
     return '';
   };
@@ -334,8 +314,13 @@ export default function CrosswordGame({
             status === 'correct'
               ? 'border-green-500 bg-green-50 text-green-700'
               : status === 'incorrect'
-                ? 'border-red-500 bg-red-50 text-red-700'
-                : 'border-gray-400 bg-white text-gray-800';
+                ? 'border-red-300 bg-red-50 text-green-700'
+                : status === 'empty'
+                  ? 'border-yellow-300 bg-yellow-50 text-gray-800'
+                  : 'border-gray-400 bg-white text-gray-800';
+
+          // Kiểm tra xem displayLetter có phải object { correct, wrong } không
+          const isWrongCell = typeof displayLetter === 'object' && displayLetter !== null && 'wrong' in displayLetter;
 
           cells.push(
             <div
@@ -347,9 +332,22 @@ export default function CrosswordGame({
                   {clueNumber}
                 </span>
               )}
-              <div className="w-full h-full flex items-center justify-center text-lg font-bold">
-                {displayLetter}
-              </div>
+              {isWrongCell ? (
+                <div className="w-full h-full flex items-center justify-center relative">
+                  {/* Chữ sai nhỏ gạch ngang ở góc trên */}
+                  <span className="absolute top-1 right-1 text-[10px] text-red-400 line-through font-bold">
+                    {(displayLetter as { correct: string; wrong: string }).wrong}
+                  </span>
+                  {/* Chữ đúng to ở giữa */}
+                  <span className="text-lg font-bold text-green-700">
+                    {(displayLetter as { correct: string; wrong: string }).correct}
+                  </span>
+                </div>
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-lg font-bold">
+                  {typeof displayLetter === 'string' ? displayLetter : ''}
+                </div>
+              )}
             </div>
           );
         } else {
@@ -403,6 +401,21 @@ export default function CrosswordGame({
 
   // Game over - show leaderboard
   if (isGameOver && leaderboard) {
+    // Tạo danh sách tất cả các từ với trạng thái đúng/sai
+    const wordsList = crosswordData?.clues.map(clue => {
+      const userAnswer = (userAnswers[clue.id] || '').trim().toUpperCase();
+      const correctAnswer = clue.answer.toUpperCase();
+      const isCorrect = userAnswer === correctAnswer;
+      return {
+        number: clue.number,
+        direction: clue.direction === 'ACROSS' ? 'Ngang' : 'Dọc',
+        clue: clue.clue,
+        userAnswer: userAnswer || '(Không trả lời)',
+        correctAnswer: clue.answer,
+        isCorrect,
+      };
+    }) || [];
+
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4">
         <div className="max-w-4xl mx-auto">
@@ -424,6 +437,43 @@ export default function CrosswordGame({
               leaderboard={leaderboard}
               currentParticipantName={participantId}
             />
+
+            {/* Danh sách tất cả các từ */}
+            <div className="mt-8 bg-slate-700/30 rounded-xl p-6 border border-slate-600">
+              <h2 className="text-xl font-bold text-cyan-400 mb-4">Danh sách từ</h2>
+              <div className="space-y-2 max-h-96 overflow-y-auto">
+                {wordsList.map((word, index) => (
+                  <div
+                    key={index}
+                    className={`p-3 rounded-lg text-sm ${
+                      word.isCorrect
+                        ? 'bg-green-900/20 border border-green-700/30'
+                        : 'bg-red-900/20 border border-red-700/30'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className={`text-lg ${word.isCorrect ? 'text-green-400' : 'text-red-400'}`}>
+                        {word.isCorrect ? '✓' : '✗'}
+                      </span>
+                      <div className="flex-1">
+                        <p className={`font-semibold ${word.isCorrect ? 'text-green-400' : 'text-red-400'}`}>
+                          {word.number} {word.direction}: {word.clue}
+                        </p>
+                        <p className="text-gray-300 mt-1">
+                          Của bạn: <span className="font-mono">{word.userAnswer}</span>
+                          {!word.isCorrect && (
+                            <>
+                              {' → '}
+                              Đúng: <span className="font-mono text-green-400">{word.correctAnswer}</span>
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             <button
               onClick={onExit}
@@ -456,7 +506,7 @@ export default function CrosswordGame({
               <ScoreBoard 
                 score={score} 
                 streak={0} 
-                questionNumber={correctWords.size}
+                questionNumber={0}
                 totalQuestions={crosswordData.clues.length}
               />
               <Timer 
@@ -477,36 +527,25 @@ export default function CrosswordGame({
               </div>
               
               <div className="flex gap-3 justify-center">
-                <button
-                  onClick={handleCheckClick}
-                  disabled={hasSubmitted}
-                  className="py-2 px-6 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white font-medium rounded-lg transition"
-                >
-                  Kiểm tra
-                </button>
-                <button
-                  onClick={submitScore}
-                  disabled={hasSubmitted}
-                  className="py-2 px-6 bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white font-medium rounded-lg transition"
-                >
-                  Nộp bài
-                </button>
+                {!hasSubmitted ? (
+                  <button
+                    onClick={handleSubmitClick}
+                    className="py-2 px-6 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition"
+                  >
+                    Nộp bài
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setIsGameOver(true);
+                      fetchLeaderboard();
+                    }}
+                    className="py-3 px-8 bg-cyan-600 hover:bg-cyan-700 text-white font-medium rounded-lg transition"
+                  >
+                    Đến bảng xếp hạng
+                  </button>
+                )}
               </div>
-
-              <p className="mt-3 text-center text-xs text-amber-400">
-                Lưu ý: từ đang điền đúng tại thời điểm bấm "Kiểm tra" sẽ không được tính điểm khi nộp bài.
-              </p>
-
-              {(correctWords.size > 0 || incorrectWords.size > 0) && (
-                <div className="mt-4 text-center">
-                  <p className="text-cyan-400 font-semibold">
-                    {correctWords.size}/{crosswordData.clues.length} từ đúng
-                    {incorrectWords.size > 0 && (
-                      <span className="text-red-400"> · {incorrectWords.size} từ sai</span>
-                    )}
-                  </p>
-                </div>
-              )}
             </div>
           </div>
 
@@ -530,13 +569,7 @@ export default function CrosswordGame({
                         maxLength={clue.answer.length}
                         disabled={hasSubmitted}
                         placeholder={`(${clue.answer.length} chữ)`}
-                        className={`w-full px-3 py-2 bg-slate-900 border rounded-lg text-white font-mono uppercase
-                          ${correctWords.has(clue.id)
-                            ? 'border-green-500 text-green-400'
-                            : incorrectWords.has(clue.id)
-                              ? 'border-red-500 text-red-400'
-                              : 'border-slate-600'}
-                          disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-cyan-500`}
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white font-mono uppercase disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                       />
                     </div>
                   ))}
@@ -558,13 +591,7 @@ export default function CrosswordGame({
                         maxLength={clue.answer.length}
                         disabled={hasSubmitted}
                         placeholder={`(${clue.answer.length} chữ)`}
-                        className={`w-full px-3 py-2 bg-slate-900 border rounded-lg text-white font-mono uppercase
-                          ${correctWords.has(clue.id)
-                            ? 'border-green-500 text-green-400'
-                            : incorrectWords.has(clue.id)
-                              ? 'border-red-500 text-red-400'
-                              : 'border-slate-600'}
-                          disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-cyan-500`}
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white font-mono uppercase disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                       />
                     </div>
                   ))}

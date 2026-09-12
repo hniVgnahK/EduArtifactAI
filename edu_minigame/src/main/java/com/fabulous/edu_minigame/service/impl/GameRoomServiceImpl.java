@@ -220,12 +220,17 @@ public class GameRoomServiceImpl implements GameRoomService {
 
         List<ParticipantScoreResponse> rankings = scores.stream()
                 .sorted(Comparator.comparingInt(ParticipantScore::getScore).reversed()
-                        .thenComparingInt(ParticipantScore::getStreak).reversed())
+                        .thenComparing(Comparator.comparing(ParticipantScore::getTimeSpent,
+                                Comparator.nullsLast(Comparator.naturalOrder())))
+                        .thenComparing(Comparator.comparing(ParticipantScore::getSubmissionTime, 
+                                Comparator.nullsLast(Comparator.naturalOrder()))))
                 .map(ps -> ParticipantScoreResponse.builder()
                         .id(ps.getId())
                         .playerName(ps.getStudentName())
                         .score(ps.getScore())
                         .streak(ps.getStreak())
+                        .submissionTime(ps.getSubmissionTime())
+                        .timeSpent(ps.getTimeSpent())
                         .build())
                 .toList();
 
@@ -260,16 +265,28 @@ public class GameRoomServiceImpl implements GameRoomService {
     @Override
     @Transactional
     public ParticipantScoreResponse updateScore(UUID participantId, int scoreIncrease, int newStreak) {
+        return updateScore(participantId, scoreIncrease, newStreak, null);
+    }
+
+    @Override
+    @Transactional
+    public ParticipantScoreResponse updateScore(UUID participantId, int scoreIncrease, int newStreak, Integer timeSpent) {
         ParticipantScore participant = participantScoreRepository.findById(participantId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Khong tim thay nguoi tham gia voi ID: " + participantId));
 
         participant.setScore(participant.getScore() + scoreIncrease);
         participant.setStreak(newStreak);
+        participant.setSubmissionTime(java.time.LocalDateTime.now());
+        
+        // Set timeSpent nếu được truyền từ frontend (Crossword game)
+        if (timeSpent != null) {
+            participant.setTimeSpent(timeSpent);
+        }
 
         ParticipantScore saved = participantScoreRepository.save(participant);
-        log.debug("Cap nhat diem nguoi choi {} - diem={}, streak={}",
-                saved.getStudentName(), saved.getScore(), saved.getStreak());
+        log.debug("Cap nhat diem nguoi choi {} - diem={}, streak={}, timeSpent={}, submissionTime={}",
+                saved.getStudentName(), saved.getScore(), saved.getStreak(), saved.getTimeSpent(), saved.getSubmissionTime());
 
         // WebSocket notification - score update
         webSocketHandler.broadcastToRoom(saved.getGameRoom().getRoomCode(), WebSocketEvent.builder()
@@ -279,7 +296,8 @@ public class GameRoomServiceImpl implements GameRoomService {
                         "participantId", saved.getId().toString(),
                         "playerName", saved.getStudentName(),
                         "score", saved.getScore(),
-                        "streak", saved.getStreak()
+                        "streak", saved.getStreak(),
+                        "timeSpent", saved.getTimeSpent() != null ? saved.getTimeSpent() : 0
                 ))
                 .build());
 
@@ -288,6 +306,8 @@ public class GameRoomServiceImpl implements GameRoomService {
                 .playerName(saved.getStudentName())
                 .score(saved.getScore())
                 .streak(saved.getStreak())
+                .submissionTime(saved.getSubmissionTime())
+                .timeSpent(saved.getTimeSpent())
                 .build();
     }
 

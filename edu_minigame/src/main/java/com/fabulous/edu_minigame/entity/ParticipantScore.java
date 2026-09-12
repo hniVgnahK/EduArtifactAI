@@ -6,6 +6,8 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "participant_scores")
 @Data
@@ -21,6 +23,12 @@ public class ParticipantScore extends BaseEntity{
 
     @Column(nullable = false)
     private Integer streak; // Chuỗi trả lời đúng liên tiếp
+
+    @Column(name = "submission_time")
+    private LocalDateTime submissionTime; // Thời điểm nộp bài (dùng cho Crossword)
+
+    @Column(name = "time_spent")
+    private Integer timeSpent; // Thời gian hoàn thành (giây), dùng cho Crossword
 
     // Khóa ngoại nối về GameRoom
     @ManyToOne(fetch = FetchType.LAZY)
