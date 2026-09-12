@@ -64,6 +64,12 @@ export default function CrosswordGame({
   const [leaderboard, setLeaderboard] = useState<Leaderboard | null>(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const isGameOverRef = useRef(false);
+
+  // Sync isGameOver with ref to avoid stale closure
+  useEffect(() => {
+    isGameOverRef.current = isGameOver;
+  }, [isGameOver]);
 
   // Load crossword data
   useEffect(() => {
@@ -77,7 +83,7 @@ export default function CrosswordGame({
 
     const handleScoreUpdate = (data: any) => {
       console.log('[Crossword] Score update event received:', data);
-      if (isGameOver) {
+      if (isGameOverRef.current) {
         fetchLeaderboard();
       }
     };
@@ -92,7 +98,7 @@ export default function CrosswordGame({
       websocketService.off('game_ended', handleGameEnded);
       websocketService.off('score_update', handleScoreUpdate);
     };
-  }, [roomCode, isGameOver]);
+  }, [roomCode]);
 
   const loadCrossword = async () => {
     try {
