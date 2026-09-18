@@ -12,6 +12,7 @@ import QuestionEditor from '../../components/editor/QuestionEditor';
 import PairEditor from '../../components/editor/PairEditor';
 import CrosswordEditor from '../../components/editor/CrosswordEditor';
 import LivePreview from '../../components/editor/LivePreview';
+import CreateRoomModal from '../../components/game/CreateRoomModal';
 
 /**
  * ArtifactEditorPage - Human-in-the-Loop Editor.
@@ -34,6 +35,8 @@ export default function ArtifactEditorPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [showCreateRoomModal, setShowCreateRoomModal] = useState(false);
+  const [isCreatingRoom, setIsCreatingRoom] = useState(false);
 
   useEffect(() => {
     loadArtifact();
@@ -152,12 +155,25 @@ export default function ArtifactEditorPage() {
       alert('Vui long luu thay doi truoc khi tao phong.');
       return;
     }
+    setShowCreateRoomModal(true);
+  };
+
+  const handleConfirmCreateRoom = async (maxPlayers: number, timeLimitSeconds: number) => {
+    if (!id) return;
     setError('');
+    setIsCreatingRoom(true);
     try {
-      const response = await apiService.createRoom({ artifactId: id });
+      const response = await apiService.createRoom({ 
+        artifactId: id,
+        maxPlayers,
+        timeLimitSeconds,
+      });
       navigate(`/game/${response.data.roomCode}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Loi khi tao phong');
+      setShowCreateRoomModal(false);
+    } finally {
+      setIsCreatingRoom(false);
     }
   };
 
@@ -510,6 +526,15 @@ export default function ArtifactEditorPage() {
           </div>
         </div>
       </main>
+
+      {/* Create Room Modal */}
+      <CreateRoomModal
+        isOpen={showCreateRoomModal}
+        onClose={() => setShowCreateRoomModal(false)}
+        onConfirm={handleConfirmCreateRoom}
+        artifactTitle={title}
+        isLoading={isCreatingRoom}
+      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-// API Response Types - Mapping from Java Backend
+﻿// API Response Types - Mapping from Java Backend
 export interface ApiResponse<T> {
   status: number;
   message: string;
@@ -58,6 +58,12 @@ export interface CreateArtifactRequest {
 }
 
 // Game Room Types
+export interface ParticipantInfo {
+  id: string;
+  playerName: string;
+  joinedAt?: string;
+}
+
 export interface GameRoom {
   id: string;
   roomCode: string;
@@ -68,6 +74,7 @@ export interface GameRoom {
   maxPlayers?: number;
   timeLimitSeconds?: number;
   hostUserId?: string;
+  participants?: ParticipantInfo[];
 }
 
 export interface CreateRoomRequest {

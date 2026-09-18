@@ -1,6 +1,7 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { apiService } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import SpeedQuizGame from '../../components/game/SpeedQuizGame';
 import MatchingGame from '../../components/game/MatchingGame';
 import CrosswordGame from '../../components/game/CrosswordGame';
@@ -22,13 +23,14 @@ function getStoredParticipant(roomCode: string): StoredParticipant | null {
 
 /**
  * GamePlayPage - Dispatcher:
- * - Kiem tra participant da join lobby chua
+ * - Kiem tra participant da join lobby chua (hoc sinh) HOAC la host (giao vien)
  * - Kiem tra room status = PLAYING
  * - Dispatch theo artifactType (SPEED_QUIZ, MATCHING_PAIR, ...)
  */
 export default function GamePlayPage() {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
+  const { user, isLoading: isAuthLoading } = useAuth();
   const [room, setRoom] = useState<GameRoom | null>(null);
   const [participant, setParticipant] = useState<StoredParticipant | null>(null);
   const [error, setError] = useState('');
@@ -36,30 +38,57 @@ export default function GamePlayPage() {
 
   useEffect(() => {
     if (!code) return;
+    // Cho AuthContext doc xong token/user tu localStorage truoc khi kiem tra host,
+    // tranh race condition (effect cua AuthProvider chay sau effect cua component con)
+    // khien host bi nhan nham thanh khach chua join lobby.
+    if (isAuthLoading) return;
     initialize();
-  }, [code]);
+  }, [code, isAuthLoading, user]);
 
   const initialize = async () => {
     if (!code) return;
-
-    const stored = getStoredParticipant(code);
-    if (!stored) {
-      setError('Ban can tham gia phong truoc khi choi. Vui long quay lai lobby.');
-      setIsLoading(false);
-      return;
-    }
 
     try {
       const response = await apiService.getRoomByCode(code);
       const roomData = response.data;
       setRoom(roomData);
-      setParticipant(stored);
+
+      // Kiem tra host: neu la host thi khong can participant stored
+      const userIsHost = Boolean(user && user.userId === roomData.hostUserId);
+      console.log('[GamePlayPage] Host check:', {
+        currentUserId: user?.userId,
+        roomHostUserId: roomData.hostUserId,
+        isHost: userIsHost,
+        roomStatus: roomData.status,
+      });
+
+      if (!userIsHost) {
+        // Hoc sinh: phai co participant stored
+        const stored = getStoredParticipant(code);
+        if (!stored) {
+          console.log('[GamePlayPage] Student without stored participant, blocking access');
+          setError('Ban can tham gia phong truoc khi choi. Vui long quay lai lobby.');
+          setIsLoading(false);
+          return;
+        }
+        console.log('[GamePlayPage] Student with stored participant:', stored);
+        setParticipant(stored);
+      } else {
+        // Host: KHONG duoc vao choi game, chi quan sat tu lobby
+        console.log('[GamePlayPage] Host tried to access play page, redirecting to lobby');
+        setError('Giao vien chi quan sat game tu lobby, khong duoc tham gia choi.');
+        setIsLoading(false);
+        return;
+      }
 
       if (roomData.status !== 'PLAYING') {
+        console.log('[GamePlayPage] Room not playing yet, status:', roomData.status);
         setError('Game chua bat dau. Vui long doi trong lobby.');
         setIsLoading(false);
         return;
       }
+      
+      console.log('[GamePlayPage] All checks passed, loading game...');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Khong the tai thong tin phong');
     } finally {
@@ -67,7 +96,7 @@ export default function GamePlayPage() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading || isAuthLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-50 flex items-center justify-center">
         <div className="text-center">

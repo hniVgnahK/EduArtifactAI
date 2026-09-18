@@ -77,6 +77,7 @@ public class SecurityConfig {
                                 "/api/rooms/{code}/leaderboard",
                                 "/api/rooms/{code}/questions",
                                 "/api/rooms/participants/*/score",
+                                "/ws/**", // ✅ Allow WebSocket handshake
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",

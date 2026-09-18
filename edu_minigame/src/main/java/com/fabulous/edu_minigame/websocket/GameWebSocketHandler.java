@@ -1,6 +1,7 @@
 package com.fabulous.edu_minigame.websocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -22,6 +23,7 @@ import java.util.stream.Collectors;
  */
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class GameWebSocketHandler extends TextWebSocketHandler {
 
     /**
@@ -34,7 +36,7 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
      */
     private final Map<String, String> sessionRooms = new ConcurrentHashMap<>();
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper; // ✅ Inject từ JacksonConfig
 
     /**
      * WebSocket message format:

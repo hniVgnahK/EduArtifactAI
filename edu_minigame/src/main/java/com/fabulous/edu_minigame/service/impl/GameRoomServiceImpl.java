@@ -5,6 +5,7 @@ import com.fabulous.edu_minigame.dto.Request.JoinRoomRequest;
 import com.fabulous.edu_minigame.dto.Response.GameRoomResponse;
 import com.fabulous.edu_minigame.dto.Response.JoinRoomResponse;
 import com.fabulous.edu_minigame.dto.Response.LeaderboardResponse;
+import com.fabulous.edu_minigame.dto.Response.ParticipantInfo;
 import com.fabulous.edu_minigame.dto.Response.ParticipantScoreResponse;
 import com.fabulous.edu_minigame.dto.Response.RoomQuestionsResponse;
 import com.fabulous.edu_minigame.entity.Enum.RoomStatus;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
 
 /**
  * Game room service implementation.
@@ -59,7 +61,7 @@ public class GameRoomServiceImpl implements GameRoomService {
         org.springframework.security.core.Authentication authentication = 
             org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         
-        String userEmail = authentication.getName(); // Email is used as username in our system
+        String userEmail = authentication.getName();
         com.fabulous.edu_minigame.entity.User currentUser = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Cannot find authenticated user"));
 
@@ -71,7 +73,6 @@ public class GameRoomServiceImpl implements GameRoomService {
         room.setGameArtifact(artifact);
         room.setHostUser(currentUser);
 
-        // Set optional config
         if (request.getMaxPlayers() != null) {
             room.setMaxPlayers(request.getMaxPlayers());
         }
@@ -111,6 +112,10 @@ public class GameRoomServiceImpl implements GameRoomService {
             throw new RoomException("Phong choi da ket thuc, khong the tham gia.");
         }
 
+        if (room.getStatus() == RoomStatus.PLAYING) {
+            throw new RoomException("Game da dien ra, khong the gia nhap.");
+        }
+
         ParticipantScore participant = new ParticipantScore();
         participant.setStudentName(request.getPlayerName());
         participant.setScore(0);
@@ -121,14 +126,22 @@ public class GameRoomServiceImpl implements GameRoomService {
         log.info("Hoc sinh {} da tham gia phong {} thanh cong, participantId={}",
                 request.getPlayerName(), roomCode, savedParticipant.getId());
 
-        // WebSocket notification - participant joined
+        List<ParticipantInfo> participants = participantScoreRepository.findByGameRoom(room).stream()
+                .map(ps -> ParticipantInfo.builder()
+                        .id(ps.getId())
+                        .playerName(ps.getStudentName())
+                        .joinedAt(ps.getCreatedAt())
+                        .build())
+                .collect(Collectors.toList());
+
         webSocketHandler.broadcastToRoom(roomCode, WebSocketEvent.builder()
                 .eventType(WebSocketEvent.PARTICIPANT_JOINED)
                 .roomCode(roomCode)
                 .data(Map.of(
                         "participantId", savedParticipant.getId().toString(),
                         "playerName", savedParticipant.getStudentName(),
-                        "participantCount", webSocketHandler.getParticipantCount(roomCode)
+                        "participantCount", webSocketHandler.getParticipantCount(roomCode),
+                        "participants", participants
                 ))
                 .build());
 
@@ -162,7 +175,6 @@ public class GameRoomServiceImpl implements GameRoomService {
         GameRoom savedRoom = gameRoomRepository.save(room);
         log.info("Tro choi da bat dau - roomCode={}", roomCode);
 
-        // WebSocket notification - game started
         webSocketHandler.broadcastToRoom(roomCode, WebSocketEvent.builder()
                 .eventType(WebSocketEvent.GAME_STARTED)
                 .roomCode(roomCode)
@@ -193,7 +205,6 @@ public class GameRoomServiceImpl implements GameRoomService {
         GameRoom savedRoom = gameRoomRepository.save(room);
         log.info("Tro choi da ket thuc - roomCode={}", roomCode);
 
-        // WebSocket notification - game ended + final leaderboard
         LeaderboardResponse leaderboard = getLeaderboard(roomCode);
         webSocketHandler.broadcastToRoom(roomCode, WebSocketEvent.builder()
                 .eventType(WebSocketEvent.GAME_ENDED)
@@ -279,7 +290,6 @@ public class GameRoomServiceImpl implements GameRoomService {
         participant.setStreak(newStreak);
         participant.setSubmissionTime(java.time.LocalDateTime.now());
         
-        // Set timeSpent nếu được truyền từ frontend (Crossword game)
         if (timeSpent != null) {
             participant.setTimeSpent(timeSpent);
         }
@@ -288,7 +298,6 @@ public class GameRoomServiceImpl implements GameRoomService {
         log.debug("Cap nhat diem nguoi choi {} - diem={}, streak={}, timeSpent={}, submissionTime={}",
                 saved.getStudentName(), saved.getScore(), saved.getStreak(), saved.getTimeSpent(), saved.getSubmissionTime());
 
-        // WebSocket notification - score update
         webSocketHandler.broadcastToRoom(saved.getGameRoom().getRoomCode(), WebSocketEvent.builder()
                 .eventType(WebSocketEvent.SCORE_UPDATE)
                 .roomCode(saved.getGameRoom().getRoomCode())
@@ -331,7 +340,16 @@ public class GameRoomServiceImpl implements GameRoomService {
     }
 
     private GameRoomResponse mapToResponse(GameRoom room) {
-        int participantCount = participantScoreRepository.findByGameRoom(room).size();
+        List<ParticipantScore> scores = participantScoreRepository.findByGameRoom(room);
+        int participantCount = scores.size();
+
+        List<ParticipantInfo> participants = scores.stream()
+                .map(ps -> ParticipantInfo.builder()
+                        .id(ps.getId())
+                        .playerName(ps.getStudentName())
+                        .joinedAt(ps.getCreatedAt())
+                        .build())
+                .collect(Collectors.toList());
 
         return GameRoomResponse.builder()
                 .id(room.getId().getMostSignificantBits())
@@ -343,6 +361,7 @@ public class GameRoomServiceImpl implements GameRoomService {
                 .maxPlayers(room.getMaxPlayers())
                 .timeLimitSeconds(room.getTimeLimitSeconds())
                 .hostUserId(room.getHostUser() != null ? room.getHostUser().getId().toString() : null)
+                .participants(participants)
                 .build();
     }
 }

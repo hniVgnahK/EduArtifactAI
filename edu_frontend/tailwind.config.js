@@ -16,8 +16,14 @@ export default {
         'surface-container': '#efebff',
         'surface-container-high': '#e9e5ff',
         'surface-container-highest': '#e3dfff',
+        'surface-variant': '#e3dfff',
+        'surface-tint': '#732ee4',
         'on-surface': '#181445',
         'on-surface-variant': '#4a4455',
+        'inverse-surface': '#2d2a5b',
+        'inverse-on-surface': '#f3eeff',
+        'background': '#fcf8ff',
+        'on-background': '#181445',
         
         // Primary colors
         'primary': '#630ed4',
@@ -25,8 +31,11 @@ export default {
         'primary-container': '#7c3aed',
         'on-primary': '#ffffff',
         'on-primary-container': '#ede0ff',
+        'inverse-primary': '#d2bbff',
         'primary-fixed': '#eaddff',
         'primary-fixed-dim': '#d2bbff',
+        'on-primary-fixed': '#25005a',
+        'on-primary-fixed-variant': '#5a00c6',
         
         // Secondary colors
         'secondary': '#b4136d',
@@ -36,6 +45,8 @@ export default {
         'on-secondary-container': '#600037',
         'secondary-fixed': '#ffd9e4',
         'secondary-fixed-dim': '#ffb0cd',
+        'on-secondary-fixed': '#3e0022',
+        'on-secondary-fixed-variant': '#8c0053',
         
         // Tertiary colors
         'tertiary': '#005b3d',
@@ -44,6 +55,8 @@ export default {
         'on-tertiary-container': '#76ffc2',
         'tertiary-fixed': '#6ffbbe',
         'tertiary-fixed-dim': '#4edea3',
+        'on-tertiary-fixed': '#002113',
+        'on-tertiary-fixed-variant': '#005236',
         
         // Semantic colors
         'outline': '#7b7487',
