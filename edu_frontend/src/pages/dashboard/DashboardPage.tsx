@@ -16,7 +16,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-surface font-jakarta">
+    <div className="min-h-screen bg-lavender font-jakarta">
       <header className="fixed top-0 z-50 w-full border-b border-surface-container bg-surface-container-lowest/90 backdrop-blur-xl shadow-sm">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-unit-lg">
           <div className="flex flex-col leading-tight">
@@ -41,7 +41,7 @@ export default function DashboardPage() {
 
         <div className="mx-auto max-w-7xl px-unit-lg py-unit-xl">
           <section className="mb-unit-xl text-center">
-            <h1 className="font-rubik text-headline-xl-mobile tracking-tight text-on-surface lg:text-headline-xl">
+            <h1 className="font-rubik text-headline-xl-mobile tracking-tight text-primary lg:text-headline-xl">
               Tạo minigame từ bài giảng của bạn
             </h1>
             <p className="mx-auto mt-unit-md max-w-2xl font-jakarta text-body-lg leading-relaxed text-on-surface-variant">
@@ -56,19 +56,19 @@ export default function DashboardPage() {
           <section className="mx-auto grid max-w-5xl gap-unit-lg md:grid-cols-3">
             <button
               onClick={() => navigate('/artifacts')}
-              className="rounded-2xl bg-surface-container-lowest p-unit-lg text-left shadow-md transition hover:-translate-y-1 hover:bg-surface-container-low hover:shadow-lg"
+              className="rounded-2xl bg-surface-container-lowest p-unit-lg text-left shadow-md transition hover:-translate-y-1 hover:bg-surface-container-low hover:shadow-lg border-2 border-transparent hover:border-primary/30"
             >
               <h2 className="font-rubik text-headline-sm text-on-surface">Bài giảng của tôi</h2>
               <p className="mt-unit-2xs font-jakarta text-body-sm text-on-surface-variant">Quản lý và chỉnh sửa các game đã tạo.</p>
             </button>
             <button
               onClick={() => navigate('/analytics')}
-              className="rounded-2xl bg-surface-container-lowest p-unit-lg text-left shadow-md transition hover:-translate-y-1 hover:bg-surface-container-low hover:shadow-lg"
+              className="rounded-2xl bg-surface-container-lowest p-unit-lg text-left shadow-md transition hover:-translate-y-1 hover:bg-surface-container-low hover:shadow-lg border-2 border-transparent hover:border-primary/30"
             >
               <h2 className="font-rubik text-headline-sm text-on-surface">Thống kê và báo cáo</h2>
               <p className="mt-unit-2xs font-jakarta text-body-sm text-on-surface-variant">Xem hiệu quả học tập của lớp.</p>
             </button>
-            <form onSubmit={handleJoinRoom} className="rounded-2xl bg-surface-container-lowest p-unit-lg shadow-md">
+            <form onSubmit={handleJoinRoom} className="rounded-2xl bg-surface-container-lowest p-unit-lg shadow-md border-2 border-transparent hover:border-primary/30 transition-all">
               <h2 className="font-rubik text-headline-sm text-on-surface">Vào phòng chơi</h2>
               <label className="mt-unit-sm block">
                 <span className="sr-only">Mã phòng</span>

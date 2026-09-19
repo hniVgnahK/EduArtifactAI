@@ -7,6 +7,10 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Custom colors for consistent theming
+        'lavender': '#f3f0ff',
+        'lavender-dark': '#ede9fe',
+        
         // Surface colors
         'surface': '#fcf8ff',
         'surface-dim': '#dad6ff',

@@ -32,12 +32,12 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-white via-blue-50 to-purple-50 py-12 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-white via-lavender-dark to-lavender py-12 px-4">
       <div className="max-w-md w-full space-y-8">
         {/* Header with logo */}
         <div className="text-center">
           <div className="inline-flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg">
+            <div className="w-12 h-12 rounded-xl bg-primary-600 flex items-center justify-center shadow-lg">
               <svg className="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" />
               </svg>
@@ -54,7 +54,7 @@ export default function LoginPage() {
         </div>
 
         {/* Main card */}
-        <div className="bg-white rounded-2xl p-8 shadow-xl border border-gray-200">
+        <div className="bg-white rounded-2xl p-8 shadow-xl border border-outline-variant">
           {/* Social Login Button */}
           <div className="mb-6">
             <button
@@ -98,7 +98,7 @@ export default function LoginPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-3 bg-white border-2 border-gray-300 rounded-xl text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-200 outline-none transition-all"
+                className="w-full px-4 py-3 bg-white border-2 border-gray-300 rounded-xl text-gray-900 placeholder:text-gray-400 focus:border-primary focus:ring-4 focus:ring-primary/20 outline-none transition-all"
                 placeholder="email@example.com"
                 required
               />
@@ -110,7 +110,7 @@ export default function LoginPage() {
                 <label htmlFor="password" className="text-sm font-semibold text-gray-900">
                   Mật khẩu
                 </label>
-                <Link to="/forgot-password" className="text-sm text-blue-600 hover:text-blue-700 font-semibold hover:underline">
+                <Link to="/forgot-password" className="text-sm text-primary-600 hover:text-primary-700 font-semibold hover:underline">
                   Quên mật khẩu?
                 </Link>
               </div>
@@ -120,7 +120,7 @@ export default function LoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-3 pr-12 bg-white border-2 border-gray-300 rounded-xl text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-200 outline-none transition-all"
+                  className="w-full px-4 py-3 pr-12 bg-white border-2 border-gray-300 rounded-xl text-gray-900 placeholder:text-gray-400 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/20 outline-none transition-all"
                   placeholder="••••••••"
                   required
                 />
@@ -158,7 +158,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 bg-blue-600 text-white rounded-xl font-bold text-base hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg"
+              className="w-full py-3 bg-primary-600 text-white rounded-xl font-bold text-base hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg"
             >
               {isLoading ? 'Đang đăng nhập...' : 'Đăng nhập'}
             </button>
@@ -168,7 +168,7 @@ export default function LoginPage() {
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
               Chưa có tài khoản?{' '}
-              <Link to="/register" className="font-bold text-blue-600 hover:text-blue-700 hover:underline">
+              <Link to="/register" className="font-bold text-primary-600 hover:text-primary-700 hover:underline">
                 Đăng ký ngay
               </Link>
             </p>

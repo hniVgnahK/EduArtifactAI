@@ -44,12 +44,12 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-white via-blue-50 to-purple-50 py-12 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-white via-lavender-dark to-lavender py-12 px-4">
       <div className="max-w-md w-full space-y-8">
         {/* Header with logo */}
         <div className="text-center">
           <div className="inline-flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg">
+            <div className="w-12 h-12 rounded-xl bg-primary-600 flex items-center justify-center shadow-lg">
               <svg className="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" />
               </svg>
@@ -66,7 +66,7 @@ export default function RegisterPage() {
         </div>
 
         {/* Main card */}
-        <div className="bg-white rounded-2xl p-8 shadow-xl border border-gray-200">
+        <div className="bg-white rounded-2xl p-8 shadow-xl border border-outline-variant">
           {/* Social Sign-Up Button */}
           <div className="mb-6">
             <button
@@ -110,7 +110,7 @@ export default function RegisterPage() {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full px-4 py-3 bg-white border-2 border-gray-300 rounded-xl text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-200 outline-none transition-all"
+                className="w-full px-4 py-3 bg-white border-2 border-gray-300 rounded-xl text-gray-900 placeholder:text-gray-400 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/20 outline-none transition-all"
                 placeholder="Nguyễn Văn A"
                 required
               />
@@ -126,7 +126,7 @@ export default function RegisterPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-3 bg-white border-2 border-gray-300 rounded-xl text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-200 outline-none transition-all"
+                className="w-full px-4 py-3 bg-white border-2 border-gray-300 rounded-xl text-gray-900 placeholder:text-gray-400 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/20 outline-none transition-all"
                 placeholder="email@example.com"
                 required
               />
@@ -143,7 +143,7 @@ export default function RegisterPage() {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-3 pr-12 bg-white border-2 border-gray-300 rounded-xl text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-200 outline-none transition-all"
+                  className="w-full px-4 py-3 pr-12 bg-white border-2 border-gray-300 rounded-xl text-gray-900 placeholder:text-gray-400 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/20 outline-none transition-all"
                   placeholder="Tối thiểu 6 ký tự"
                   required
                 />
@@ -173,7 +173,7 @@ export default function RegisterPage() {
                 type={showPassword ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-4 py-3 bg-white border-2 border-gray-300 rounded-xl text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-200 outline-none transition-all"
+                className="w-full px-4 py-3 bg-white border-2 border-gray-300 rounded-xl text-gray-900 placeholder:text-gray-400 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/20 outline-none transition-all"
                 placeholder="Nhập lại mật khẩu"
                 required
               />
@@ -183,7 +183,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3 bg-blue-600 text-white rounded-xl font-bold text-base hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg"
+              className="w-full py-3 bg-primary-600 text-white rounded-xl font-bold text-base hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg"
             >
               {isLoading ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
             </button>
@@ -191,9 +191,9 @@ export default function RegisterPage() {
             {/* Terms note */}
             <p className="text-xs text-gray-500 text-center leading-relaxed">
               Bằng cách đăng ký, bạn đồng ý với{' '}
-              <a href="#" className="text-blue-600 hover:underline font-semibold">Điều khoản sử dụng</a>
+              <a href="#" className="text-primary-600 hover:underline font-semibold">Điều khoản sử dụng</a>
               {' '}và{' '}
-              <a href="#" className="text-blue-600 hover:underline font-semibold">Chính sách bảo mật</a>
+              <a href="#" className="text-primary-600 hover:underline font-semibold">Chính sách bảo mật</a>
             </p>
           </form>
 
@@ -201,7 +201,7 @@ export default function RegisterPage() {
           <div className="mt-6 pt-6 border-t border-gray-200 text-center">
             <p className="text-sm text-gray-600">
               Đã có tài khoản?{' '}
-              <Link to="/login" className="text-blue-600 font-bold hover:text-blue-700 hover:underline">
+              <Link to="/login" className="text-primary-600 font-bold hover:text-primary-700 hover:underline">
                 Đăng nhập ngay
               </Link>
             </p>
