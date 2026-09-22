@@ -13,6 +13,9 @@ import type {
   ScoreUpdateRequest,
   CrosswordDraft,
   RegenerateQuestionRequest,
+  DashboardStats,
+  GameSessionHistory,
+  QuestionAnalysis,
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
@@ -180,6 +183,31 @@ class ApiService {
       `/rooms/participants/${participantId}/score`,
       request
     );
+    return response.data;
+  }
+
+  // ============ Analytics APIs ============
+  async getDashboardStats(): Promise<ApiResponse<DashboardStats>> {
+    const response = await this.client.get<ApiResponse<DashboardStats>>('/analytics/dashboard');
+    return response.data;
+  }
+
+  async getSessionHistory(): Promise<ApiResponse<GameSessionHistory[]>> {
+    const response = await this.client.get<ApiResponse<GameSessionHistory[]>>('/analytics/sessions');
+    return response.data;
+  }
+
+  async getQuestionAnalysis(artifactId: string): Promise<ApiResponse<QuestionAnalysis[]>> {
+    const response = await this.client.get<ApiResponse<QuestionAnalysis[]>>(
+      `/analytics/artifacts/${artifactId}/questions`
+    );
+    return response.data;
+  }
+
+  async exportArtifactAnalysis(artifactId: string): Promise<Blob> {
+    const response = await this.client.get(`/analytics/artifacts/${artifactId}/export/excel`, {
+      responseType: 'blob',
+    });
     return response.data;
   }
 }

@@ -23,10 +23,10 @@ export default function Badge({
   className = '',
 }: BadgeProps) {
   const variantClasses = {
-    primary: 'bg-primary-fixed text-on-primary-container',
-    secondary: 'bg-secondary-fixed text-on-secondary-container',
-    tertiary: 'bg-tertiary-fixed text-on-tertiary-container',
-    neutral: 'bg-surface-container-high text-on-surface-variant',
+    primary: 'bg-primary-fixed text-on-primary-fixed',
+    secondary: 'bg-secondary-fixed text-on-secondary-fixed',
+    tertiary: 'bg-tertiary-fixed text-on-tertiary-fixed',
+    neutral: 'bg-surface-container-high text-on-surface',
   };
   
   const sizeClasses = {

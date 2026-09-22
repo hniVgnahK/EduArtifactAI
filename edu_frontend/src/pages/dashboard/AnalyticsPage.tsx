@@ -1,38 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import axios from 'axios';
+import { apiService } from '../../services/api';
+import type { DashboardStats, GameSessionHistory, QuestionAnalysis } from '../../types';
 import {
   LineChart, Line, PieChart, Pie,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer, Cell
 } from 'recharts';
-
-interface DashboardStats {
-  totalGamesCreated: number;
-  totalSessionsPlayed: number;
-  totalStudentsParticipated: number;
-  averageScore: number;
-  gameTypeDistribution: Record<string, number>;
-}
-
-interface GameSessionHistory {
-  roomCode: string;
-  artifactTitle: string;
-  gameType: string;
-  createdAt: string;
-  participantCount: number;
-  averageScore: number;
-  hasStarted: boolean;
-}
-
-interface QuestionAnalysis {
-  questionIndex: number;
-  questionText: string;
-  correctRate: number;
-  totalAnswers: number;
-  answerDistribution: Record<string, number>;
-}
 
 const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'];
 
@@ -59,14 +34,11 @@ export default function AnalyticsPage() {
   const loadDashboardStats = async () => {
     try {
       setIsLoadingStats(true);
-      const token = localStorage.getItem('token');
-      const response = await axios.get('/api/analytics/dashboard', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await apiService.getDashboardStats();
       setStats(response.data);
     } catch (err: any) {
       console.error('Failed to load dashboard stats:', err);
-      setError(err.response?.data?.message || 'Failed to load statistics');
+      setError(err.message || 'Failed to load statistics');
     } finally {
       setIsLoadingStats(false);
     }
@@ -75,10 +47,7 @@ export default function AnalyticsPage() {
   const loadSessionHistory = async () => {
     try {
       setIsLoadingHistory(true);
-      const token = localStorage.getItem('token');
-      const response = await axios.get('/api/analytics/sessions', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await apiService.getSessionHistory();
       setSessionHistory(response.data);
     } catch (err: any) {
       console.error('Failed to load session history:', err);
@@ -90,14 +59,11 @@ export default function AnalyticsPage() {
   const loadQuestionAnalysis = async (artifactId: string) => {
     try {
       setIsLoadingQuestions(true);
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`/api/analytics/artifacts/${artifactId}/questions`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const response = await apiService.getQuestionAnalysis(artifactId);
       setQuestionAnalysis(response.data);
     } catch (err: any) {
       console.error('Failed to load question analysis:', err);
-      setError(err.response?.data?.message || 'Failed to load question analysis');
+      setError(err.message || 'Failed to load question analysis');
     } finally {
       setIsLoadingQuestions(false);
     }
@@ -105,24 +71,7 @@ export default function AnalyticsPage() {
 
   const handleExportArtifactAnalysis = async (artifactId: string) => {
     try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        setError('Authentication required to export analysis');
-        return;
-      }
-
-      const response = await fetch(`http://localhost:8080/api/analytics/artifacts/${artifactId}/export`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Export failed');
-      }
-
-      const blob = await response.blob();
+      const blob = await apiService.exportArtifactAnalysis(artifactId);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -131,8 +80,8 @@ export default function AnalyticsPage() {
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to export analysis');
+    } catch (err: any) {
+      setError(err.message || 'Failed to export analysis');
     }
   };
 
@@ -401,7 +350,7 @@ export default function AnalyticsPage() {
               >
                 <option value="">-- Choose an artifact --</option>
                 {sessionHistory.map((session) => (
-                  <option key={session.roomCode} value={session.roomCode}>
+                  <option key={session.roomCode} value={session.artifactId}>
                     {session.artifactTitle} ({session.roomCode})
                   </option>
                 ))}

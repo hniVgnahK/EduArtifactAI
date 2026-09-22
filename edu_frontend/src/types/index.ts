@@ -189,3 +189,31 @@ export interface RegenerateQuestionRequest {
   language?: string;
   crossword?: CrosswordDraft;
 }
+
+// Analytics Types
+export interface DashboardStats {
+  totalGamesCreated: number;
+  totalSessionsPlayed: number;
+  totalStudentsParticipated: number;
+  averageScore: number;
+  gameTypeDistribution: Record<string, number>;
+}
+
+export interface GameSessionHistory {
+  roomCode: string;
+  artifactId: string;
+  artifactTitle: string;
+  gameType: string;
+  createdAt: string;
+  participantCount: number;
+  averageScore: number;
+  hasStarted: boolean;
+}
+
+export interface QuestionAnalysis {
+  questionIndex: number;
+  questionText: string;
+  correctRate: number;
+  totalAnswers: number;
+  answerDistribution: Record<string, number>;
+}

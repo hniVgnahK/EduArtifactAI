@@ -112,6 +112,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
             return GameSessionHistoryDTO.builder()
                     .roomCode(room.getRoomCode())
+                    .artifactId(room.getGameArtifact().getId().toString())
                     .artifactTitle(room.getGameArtifact().getTitle())
                     .gameType(room.getGameArtifact().getArtifactType())
                     .createdAt(room.getCreatedAt())
@@ -224,6 +225,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
             return GameSessionHistoryDTO.builder()
                     .roomCode(room.getRoomCode())
+                    .artifactId(artifact.getId().toString())
                     .artifactTitle(artifact.getTitle())
                     .gameType(artifact.getArtifactType())
                     .createdAt(room.getCreatedAt())

@@ -1,38 +1,15 @@
-import { useEffect, useState } from 'react';
-
 interface TimerProps {
   durationSeconds: number;
-  onTimeUp: () => void;
-  isPaused?: boolean;
+  timeLeft: number;
 }
 
 /**
- * Dong ho dem nguoc cho moi cau hoi Speed Quiz.
+ * Dong ho dem nguoc hien thi thoi gian con lai.
  * - Mau xanh: >50% thoi gian
  * - Mau vang: 20-50% thoi gian
  * - Mau do: <20% thoi gian (canh bao)
  */
-export default function Timer({ durationSeconds, onTimeUp, isPaused = false }: TimerProps) {
-  const [timeLeft, setTimeLeft] = useState(durationSeconds);
-
-  useEffect(() => {
-    setTimeLeft(durationSeconds);
-  }, [durationSeconds]);
-
-  useEffect(() => {
-    if (isPaused) return;
-    if (timeLeft <= 0) {
-      onTimeUp();
-      return;
-    }
-
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => Math.max(0, prev - 1));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [timeLeft, isPaused, onTimeUp]);
-
+export default function Timer({ durationSeconds, timeLeft }: TimerProps) {
   const percentage = (timeLeft / durationSeconds) * 100;
   const colorClass =
     percentage > 50

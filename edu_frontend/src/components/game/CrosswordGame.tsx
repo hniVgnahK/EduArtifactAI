@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiService } from '../../services/api';
 import { websocketService } from '../../services/websocket';
 import Timer from './Timer';
-import ScoreBoard from './ScoreBoard';
+import CrosswordScoreBoard from './CrosswordScoreBoard';
 import LeaderboardComponent from './Leaderboard';
+import Badge from '../ui/Badge';
 import type { Leaderboard } from '../../types';
 
 interface CrosswordGameProps {
@@ -65,11 +66,17 @@ export default function CrosswordGame({
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const timerRef = useRef<number | null>(null);
   const isGameOverRef = useRef(false);
+  const hasSubmittedRef = useRef(false);
 
   // Sync isGameOver with ref to avoid stale closure
   useEffect(() => {
     isGameOverRef.current = isGameOver;
   }, [isGameOver]);
+
+  // Sync hasSubmitted with ref to avoid stale closure in timer
+  useEffect(() => {
+    hasSubmittedRef.current = hasSubmitted;
+  }, [hasSubmitted]);
 
   // Load crossword data
   useEffect(() => {
@@ -135,6 +142,15 @@ export default function CrosswordGame({
   const startTimer = (initialTime: number) => {
     let remaining = initialTime;
     timerRef.current = window.setInterval(() => {
+      // Kiểm tra xem đã submit chưa trước khi cập nhật
+      if (isGameOverRef.current || hasSubmittedRef.current) {
+        if (timerRef.current !== null) {
+          clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
+        return;
+      }
+      
       remaining -= 1;
       setTimeLeft(remaining);
       
@@ -172,6 +188,12 @@ export default function CrosswordGame({
   const submitScore = async () => {
     if (hasSubmitted || !crosswordData) return;
 
+    // Dừng đồng hồ ngay khi bắt đầu submit
+    if (timerRef.current !== null) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+
     // Tính thời gian đã sử dụng
     const spentTime = crosswordData.time_limit_seconds - timeLeft;
 
@@ -199,10 +221,6 @@ export default function CrosswordGame({
     } catch (err) {
       console.error('Error submitting score:', err);
       setError('Không thể gửi điểm');
-    }
-
-    if (timerRef.current !== null) {
-      clearInterval(timerRef.current);
     }
   };
 
@@ -266,16 +284,27 @@ export default function CrosswordGame({
     return 'neutral';
   };
 
-  // Chi hien ky tu khi tu da duoc kiem tra; tu sai hien dung ky tu nguoi choi go (khong lo dap an).
+  // Hien thi ky tu nguoi dung go realtime (truoc khi nop bai) hoac ket qua sau khi nop bai
   const getCellDisplayLetter = (
     cell: CrosswordCell,
     entries: { clueId: number; charIndex: number }[],
     status: 'correct' | 'incorrect' | 'neutral' | 'empty'
   ): string | { correct: string; wrong: string } => {
-    // Trước khi nộp bài: không hiển thị gì
-    if (!hasSubmitted) return '';
+    // Trước khi nộp bài: hiển thị chữ người dùng đang gõ
+    if (!hasSubmitted) {
+      // Kiểm tra TẤT CẢ các entry (ô giao nhau có thể có nhiều clue)
+      // Hiển thị ký tự đầu tiên tìm thấy (không rỗng)
+      for (const entry of entries) {
+        const userAnswer = userAnswers[entry.clueId] || '';
+        const char = userAnswer[entry.charIndex]?.toUpperCase();
+        if (char) {
+          return char;
+        }
+      }
+      return '';
+    }
 
-    // Sau khi nộp bài: hiển thị đáp án
+    // Sau khi nộp bài: hiển thị đáp án với màu sắc phân biệt
     if (status === 'correct') {
       return cell.letter;
     } else if (status === 'incorrect') {
@@ -318,12 +347,12 @@ export default function CrosswordGame({
 
           const cellStyle =
             status === 'correct'
-              ? 'border-green-500 bg-green-50 text-green-700'
+              ? 'border-tertiary bg-tertiary-fixed text-tertiary'
               : status === 'incorrect'
-                ? 'border-red-300 bg-red-50 text-green-700'
+                ? 'border-error bg-error-container text-tertiary'
                 : status === 'empty'
-                  ? 'border-yellow-300 bg-yellow-50 text-gray-800'
-                  : 'border-gray-400 bg-white text-gray-800';
+                  ? 'border-outline-variant bg-surface-container-high text-on-surface-variant'
+                  : 'border-outline-variant bg-surface-container-lowest text-on-surface';
 
           // Kiểm tra xem displayLetter có phải object { correct, wrong } không
           const isWrongCell = typeof displayLetter === 'object' && displayLetter !== null && 'wrong' in displayLetter;
@@ -334,18 +363,18 @@ export default function CrosswordGame({
               className={`relative w-10 h-10 border transition-colors ${cellStyle}`}
             >
               {clueNumber && (
-                <span className="absolute top-0 left-0 text-[8px] font-bold text-gray-600 pl-0.5">
+                <span className="absolute top-0 left-0 text-[8px] font-bold text-on-surface-variant pl-0.5">
                   {clueNumber}
                 </span>
               )}
               {isWrongCell ? (
                 <div className="w-full h-full flex items-center justify-center relative">
                   {/* Chữ sai nhỏ gạch ngang ở góc trên */}
-                  <span className="absolute top-1 right-1 text-[10px] text-red-400 line-through font-bold">
+                  <span className="absolute top-1 right-1 text-[10px] text-error line-through font-bold">
                     {(displayLetter as { correct: string; wrong: string }).wrong}
                   </span>
                   {/* Chữ đúng to ở giữa */}
-                  <span className="text-lg font-bold text-green-700">
+                  <span className="text-lg font-bold text-tertiary">
                     {(displayLetter as { correct: string; wrong: string }).correct}
                   </span>
                 </div>
@@ -360,7 +389,7 @@ export default function CrosswordGame({
           cells.push(
             <div
               key={key}
-              className="w-10 h-10 bg-gray-900"
+              className="w-10 h-10 bg-surface-variant"
             />
           );
         }
@@ -378,10 +407,10 @@ export default function CrosswordGame({
   // Loading state
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center">
+      <div className="min-h-screen bg-surface font-jakarta flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-cyan-400 mx-auto mb-4"></div>
-          <p className="text-gray-300">Đang tải crossword...</p>
+          <div className="w-16 h-16 mx-auto mb-unit-md rounded-full border-4 border-primary/30 border-t-primary animate-spin"></div>
+          <p className="text-body-md text-on-surface-variant">Đang tải crossword...</p>
         </div>
       </div>
     );
@@ -390,13 +419,16 @@ export default function CrosswordGame({
   // Error state
   if (error) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-4">
-        <div className="bg-slate-800 rounded-xl shadow-lg p-8 max-w-md w-full text-center border border-red-500/30">
-          <h2 className="text-xl font-semibold text-red-400 mb-4">Lỗi</h2>
-          <p className="text-gray-300 mb-6">{error}</p>
+      <div className="min-h-screen bg-surface font-jakarta flex items-center justify-center p-4">
+        <div className="bg-surface-container-lowest rounded-3xl shadow-xl p-unit-2xl max-w-md w-full text-center border border-error-container">
+          <div className="w-20 h-20 mx-auto mb-unit-md rounded-full bg-error-container flex items-center justify-center">
+            <span className="material-symbols-outlined text-error text-[40px]">error</span>
+          </div>
+          <h2 className="font-rubik text-headline-md text-on-surface mb-unit-sm">Lỗi</h2>
+          <p className="font-jakarta text-body-md text-on-surface-variant mb-unit-xl">{error}</p>
           <button
             onClick={onExit}
-            className="py-2 px-6 bg-cyan-600 text-white font-medium rounded-lg hover:bg-cyan-700 transition"
+            className="py-unit-sm px-unit-xl bg-primary text-on-primary font-rubik font-bold rounded-2xl hover:bg-primary-container transition"
           >
             Quay lại
           </button>
@@ -423,69 +455,86 @@ export default function CrosswordGame({
     }) || [];
 
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4">
-        <div className="max-w-4xl mx-auto">
-          <div className="bg-slate-800/80 backdrop-blur-sm rounded-2xl shadow-2xl p-8 border border-slate-700">
-            <h1 className="text-3xl font-bold text-center mb-2 bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">
-              {crosswordData?.title || 'Crossword Game'}
-            </h1>
-            <p className="text-center text-gray-400 mb-6">Trò chơi đã kết thúc</p>
-            
-            <div className="mb-8 text-center">
-              <p className="text-gray-300 mb-2">Điểm của bạn:</p>
-              <p className="text-5xl font-bold text-cyan-400">{score}</p>
-              <p className="text-sm text-gray-400 mt-2">
-                {finalWordsCorrect}/{crosswordData?.clues.length} từ đúng
-              </p>
+      <div className="min-h-screen bg-surface font-jakarta p-4">
+        <div className="max-w-4xl mx-auto pt-unit-xl">
+          <div className="text-center mb-unit-2xl">
+            <div className="inline-block mb-unit-md">
+              <div className="text-8xl animate-bounce">📝</div>
             </div>
+            <h1 className="font-rubik text-headline-xl text-on-surface mb-unit-sm">
+              Hoàn thành!
+            </h1>
+            <div className="flex items-center justify-center gap-unit-md flex-wrap">
+              <Badge variant="primary" size="md">
+                <span className="material-symbols-outlined text-[18px]">star</span>
+                <span className="font-rubik text-headline-sm">{score} điểm</span>
+              </Badge>
+              <Badge variant="tertiary" size="md">
+                <span className="material-symbols-outlined text-[18px]">check_circle</span>
+                <span className="font-rubik text-headline-sm">{finalWordsCorrect}/{crosswordData?.clues.length} từ đúng</span>
+              </Badge>
+            </div>
+          </div>
 
-            <LeaderboardComponent
-              leaderboard={leaderboard}
-              currentParticipantName={participantId}
-            />
+          <LeaderboardComponent
+            leaderboard={leaderboard}
+            currentParticipantName={participantId}
+          />
 
-            {/* Danh sách tất cả các từ */}
-            <div className="mt-8 bg-slate-700/30 rounded-xl p-6 border border-slate-600">
-              <h2 className="text-xl font-bold text-cyan-400 mb-4">Danh sách từ</h2>
-              <div className="space-y-2 max-h-96 overflow-y-auto">
-                {wordsList.map((word, index) => (
-                  <div
-                    key={index}
-                    className={`p-3 rounded-lg text-sm ${
-                      word.isCorrect
-                        ? 'bg-green-900/20 border border-green-700/30'
-                        : 'bg-red-900/20 border border-red-700/30'
-                    }`}
-                  >
-                    <div className="flex items-start gap-2">
-                      <span className={`text-lg ${word.isCorrect ? 'text-green-400' : 'text-red-400'}`}>
-                        {word.isCorrect ? '✓' : '✗'}
-                      </span>
-                      <div className="flex-1">
-                        <p className={`font-semibold ${word.isCorrect ? 'text-green-400' : 'text-red-400'}`}>
-                          {word.number} {word.direction}: {word.clue}
-                        </p>
-                        <p className="text-gray-300 mt-1">
-                          Của bạn: <span className="font-mono">{word.userAnswer}</span>
-                          {!word.isCorrect && (
-                            <>
-                              {' → '}
-                              Đúng: <span className="font-mono text-green-400">{word.correctAnswer}</span>
-                            </>
-                          )}
-                        </p>
-                      </div>
+          {/* Danh sách tất cả các từ */}
+          <div className="mt-unit-xl bg-surface-container-high/30 rounded-2xl p-unit-lg border border-surface-container-high">
+            <h2 className="font-rubik text-headline-sm text-primary mb-unit-md">Danh sách từ</h2>
+            <div className="space-y-unit-sm max-h-96 overflow-y-auto">
+              {wordsList.map((word, index) => (
+                <div
+                  key={index}
+                  className={`p-unit-md rounded-xl text-sm ${
+                    word.isCorrect
+                      ? 'bg-tertiary-fixed/30 border border-tertiary'
+                      : 'bg-error-container/30 border border-error'
+                  }`}
+                >
+                  <div className="flex items-start gap-unit-sm">
+                    <span className={`text-lg ${word.isCorrect ? 'text-tertiary' : 'text-error'}`}>
+                      {word.isCorrect ? '✓' : '✗'}
+                    </span>
+                    <div className="flex-1">
+                      <p className={`font-rubik font-semibold ${word.isCorrect ? 'text-tertiary' : 'text-error'}`}>
+                        {word.number} {word.direction}: {word.clue}
+                      </p>
+                      <p className="font-jakarta text-on-surface mt-1">
+                        Của bạn: <span className="font-mono">{word.userAnswer}</span>
+                        {!word.isCorrect && (
+                          <>
+                            {' → '}
+                            Đúng: <span className="font-mono text-tertiary">{word.correctAnswer}</span>
+                          </>
+                        )}
+                      </p>
                     </div>
                   </div>
-                ))}
-              </div>
+                </div>
+              ))}
             </div>
+          </div>
 
+          <div className="text-center mt-unit-xl">
             <button
               onClick={onExit}
-              className="mt-8 w-full py-3 px-6 bg-slate-700 hover:bg-slate-600 text-white font-medium rounded-lg transition"
+              className="py-unit-md px-unit-2xl font-rubik text-label-lg font-bold rounded-2xl shadow-3d-md hover:-translate-y-0.5 active:translate-y-1 active:shadow-none transition-all ease-bouncy"
+              style={{
+                backgroundColor: '#630ed4',
+                color: '#ffffff',
+                boxShadow: '0 6px 0 0 #430796'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = '#7c3aed';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = '#630ed4';
+              }}
             >
-              Thoát
+              Thoát game
             </button>
           </div>
         </div>
@@ -500,43 +549,53 @@ export default function CrosswordGame({
   const downClues = crosswordData.clues.filter(c => c.direction === 'DOWN');
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4">
-      <div className="max-w-7xl mx-auto">
+    <div className="min-h-screen bg-surface font-jakarta p-4">
+      {/* Ambient background */}
+      <div className="fixed -top-24 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
+      <div className="fixed bottom-0 right-1/4 w-80 h-80 bg-tertiary/10 rounded-full blur-3xl pointer-events-none -z-10"></div>
+
+      <div className="max-w-7xl mx-auto pt-unit-md pb-unit-xl">
         {/* Header */}
-        <div className="bg-slate-800/80 backdrop-blur-sm rounded-2xl shadow-2xl p-6 mb-4 border border-slate-700">
+        <div className="bg-surface-container-lowest backdrop-blur-sm rounded-3xl shadow-xl p-unit-lg mb-unit-md border border-surface-container-high">
           <div className="flex items-center justify-between">
-            <h1 className="text-2xl font-bold bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">
+            <h1 className="font-rubik text-headline-md text-on-surface">
               {crosswordData.title}
             </h1>
             <div className="flex items-center gap-6">
-              <ScoreBoard 
-                score={score} 
-                streak={0} 
-                questionNumber={0}
-                totalQuestions={crosswordData.clues.length}
-              />
+              <CrosswordScoreBoard score={score} />
               <Timer 
                 durationSeconds={crosswordData.time_limit_seconds} 
-                onTimeUp={handleTimeUp} 
+                timeLeft={timeLeft}
               />
             </div>
           </div>
         </div>
 
         {/* Main content */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-unit-md">
           {/* Grid section */}
           <div className="lg:col-span-2">
-            <div className="bg-slate-800/80 backdrop-blur-sm rounded-2xl shadow-2xl p-6 border border-slate-700">
-              <div className="flex justify-center mb-4">
+            <div className="bg-surface-container-lowest backdrop-blur-sm rounded-3xl shadow-xl p-unit-lg border border-surface-container-high">
+              <div className="flex justify-center mb-unit-md">
                 {renderGrid()}
               </div>
               
-              <div className="flex gap-3 justify-center">
+              <div className="flex gap-unit-sm justify-center">
                 {!hasSubmitted ? (
                   <button
                     onClick={handleSubmitClick}
-                    className="py-2 px-6 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition"
+                    className="py-unit-md px-unit-2xl font-rubik text-label-lg font-bold rounded-2xl shadow-3d-md hover:-translate-y-0.5 active:translate-y-1 active:shadow-none transition-all ease-bouncy"
+                    style={{
+                      backgroundColor: '#007650',
+                      color: '#ffffff',
+                      boxShadow: '0 6px 0 0 #005236'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = '#005b3d';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = '#007650';
+                    }}
                   >
                     Nộp bài
                   </button>
@@ -546,7 +605,18 @@ export default function CrosswordGame({
                       setIsGameOver(true);
                       fetchLeaderboard();
                     }}
-                    className="py-3 px-8 bg-cyan-600 hover:bg-cyan-700 text-white font-medium rounded-lg transition"
+                    className="py-unit-md px-unit-2xl font-rubik text-label-lg font-bold rounded-2xl shadow-3d-md hover:-translate-y-0.5 active:translate-y-1 active:shadow-none transition-all ease-bouncy"
+                    style={{
+                      backgroundColor: '#630ed4',
+                      color: '#ffffff',
+                      boxShadow: '0 6px 0 0 #430796'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = '#7c3aed';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = '#630ed4';
+                    }}
                   >
                     Đến bảng xếp hạng
                   </button>
@@ -557,17 +627,17 @@ export default function CrosswordGame({
 
           {/* Clues section */}
           <div className="lg:col-span-1">
-            <div className="bg-slate-800/80 backdrop-blur-sm rounded-2xl shadow-2xl p-6 border border-slate-700">
-              <h2 className="text-xl font-bold text-cyan-400 mb-4">Gợi ý</h2>
+            <div className="bg-surface-container-lowest backdrop-blur-sm rounded-3xl shadow-xl p-unit-lg border border-surface-container-high">
+              <h2 className="font-rubik text-headline-sm text-primary mb-unit-md">Gợi ý</h2>
               
               {/* Across clues */}
-              <div className="mb-6">
-                <h3 className="text-lg font-semibold text-gray-300 mb-3">Ngang</h3>
-                <div className="space-y-3">
+              <div className="mb-unit-lg">
+                <h3 className="font-rubik text-label-lg text-on-surface mb-unit-sm">Ngang</h3>
+                <div className="space-y-unit-sm">
                   {acrossClues.map(clue => (
-                    <div key={clue.id} className="bg-slate-700/50 rounded-lg p-3">
-                      <p className="text-sm font-bold text-cyan-400 mb-1">{clue.number}.</p>
-                      <p className="text-sm text-gray-300 mb-2">{clue.clue}</p>
+                    <div key={clue.id} className="bg-surface-container-low rounded-xl p-unit-sm">
+                      <p className="font-rubik text-body-sm font-bold text-primary mb-1">{clue.number}.</p>
+                      <p className="font-jakarta text-body-sm text-on-surface mb-unit-xs">{clue.clue}</p>
                       <input
                         type="text"
                         value={userAnswers[clue.id] || ''}
@@ -575,7 +645,8 @@ export default function CrosswordGame({
                         maxLength={clue.answer.length}
                         disabled={hasSubmitted}
                         placeholder={`(${clue.answer.length} chữ)`}
-                        className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white font-mono uppercase disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                        className="w-full px-unit-sm py-unit-xs bg-surface-container-lowest border-2 border-outline rounded-xl font-mono uppercase disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary"
+                        style={{ color: '#181445' }}
                       />
                     </div>
                   ))}
@@ -584,12 +655,12 @@ export default function CrosswordGame({
 
               {/* Down clues */}
               <div>
-                <h3 className="text-lg font-semibold text-gray-300 mb-3">Dọc</h3>
-                <div className="space-y-3">
+                <h3 className="font-rubik text-label-lg text-on-surface mb-unit-sm">Dọc</h3>
+                <div className="space-y-unit-sm">
                   {downClues.map(clue => (
-                    <div key={clue.id} className="bg-slate-700/50 rounded-lg p-3">
-                      <p className="text-sm font-bold text-cyan-400 mb-1">{clue.number}.</p>
-                      <p className="text-sm text-gray-300 mb-2">{clue.clue}</p>
+                    <div key={clue.id} className="bg-surface-container-low rounded-xl p-unit-sm">
+                      <p className="font-rubik text-body-sm font-bold text-primary mb-1">{clue.number}.</p>
+                      <p className="font-jakarta text-body-sm text-on-surface mb-unit-xs">{clue.clue}</p>
                       <input
                         type="text"
                         value={userAnswers[clue.id] || ''}
@@ -597,7 +668,8 @@ export default function CrosswordGame({
                         maxLength={clue.answer.length}
                         disabled={hasSubmitted}
                         placeholder={`(${clue.answer.length} chữ)`}
-                        className="w-full px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-white font-mono uppercase disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                        className="w-full px-unit-sm py-unit-xs bg-surface-container-lowest border-2 border-outline rounded-xl font-mono uppercase disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary"
+                        style={{ color: '#181445' }}
                       />
                     </div>
                   ))}
