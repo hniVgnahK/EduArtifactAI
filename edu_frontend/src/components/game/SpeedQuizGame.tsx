@@ -368,7 +368,23 @@ export default function SpeedQuizGame({
         {/* Countdown ring */}
         <div className="flex justify-center mb-unit-lg">
           <div className="relative">
-            <svg className="w-32 h-32 -rotate-90">
+            <svg className="w-24 h-24 md:w-32 md:h-32 -rotate-90">
+              <circle
+                cx="48"
+                cy="48"
+                r={radius}
+                stroke="currentColor"
+                strokeWidth="8"
+                fill="none"
+                className={`transition-colors md:hidden ${
+                  timePercent > 50 ? 'text-tertiary' :
+                  timePercent > 25 ? 'text-[#F59E0B]' :
+                  'text-secondary'
+                }`}
+                strokeDasharray={circumference}
+                strokeDashoffset={offset}
+                style={{ transition: 'stroke-dashoffset 1s linear' }}
+              />
               <circle
                 cx="64"
                 cy="64"
@@ -376,7 +392,7 @@ export default function SpeedQuizGame({
                 stroke="currentColor"
                 strokeWidth="8"
                 fill="none"
-                className={`transition-colors ${
+                className={`transition-colors hidden md:block ${
                   timePercent > 50 ? 'text-tertiary' :
                   timePercent > 25 ? 'text-[#F59E0B]' :
                   'text-secondary'
@@ -387,7 +403,7 @@ export default function SpeedQuizGame({
               />
             </svg>
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className={`font-rubik text-headline-xl font-extrabold ${
+              <span className={`font-rubik text-headline-lg md:text-headline-xl font-extrabold ${
                 timePercent > 50 ? 'text-tertiary' :
                 timePercent > 25 ? 'text-[#F59E0B]' :
                 'text-secondary animate-pulse'
@@ -399,7 +415,7 @@ export default function SpeedQuizGame({
         </div>
 
         {/* Question card */}
-        <div className="bg-surface-container-lowest rounded-3xl p-unit-xl mb-unit-lg shadow-xl border border-surface-container-high">
+        <div className="bg-surface-container-lowest rounded-3xl p-unit-md md:p-unit-xl mb-unit-lg shadow-xl border border-surface-container-high">
           <div className="flex items-center justify-between mb-unit-md">
             <Badge variant="primary" size="sm">
               Câu {currentIndex + 1}/{questions.length}
@@ -414,33 +430,33 @@ export default function SpeedQuizGame({
             )}
           </div>
           
-          <h2 className="font-rubik text-headline-md text-on-surface mb-unit-xl leading-snug">
+          <h2 className="font-rubik text-headline-sm md:text-headline-md text-on-surface mb-unit-lg md:mb-unit-xl leading-snug">
             {currentQuestion.question}
           </h2>
 
           {/* 4-Quadrant Answer Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-unit-md">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-unit-sm md:gap-unit-md">
             {currentQuestion.options.map((answer: string, idx: number) => (
               <button
                 key={idx}
                 onClick={() => !isAnswerLocked && handleAnswer(idx, timeLeft)}
                 disabled={isAnswerLocked}
                 className={`
-                  relative p-unit-lg rounded-2xl text-left transition-all
+                  relative min-h-[44px] p-unit-md md:p-unit-lg rounded-2xl text-left transition-all
                   ${getAnswerColor(idx, selectedAnswer === idx, isAnswerLocked, currentQuestion.answer_index)}
                   ${!isAnswerLocked ? 'hover:scale-102 active:scale-98 cursor-pointer' : 'cursor-not-allowed'}
                   ${selectedAnswer === idx && !isAnswerLocked ? 'ring-4 ring-white' : ''}
                 `}
               >
                 {/* Geometric emblem */}
-                <div className="absolute top-3 left-3 w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-                  <span className="text-white text-2xl font-bold">
+                <div className="absolute top-3 left-3 w-8 h-8 md:w-10 md:h-10 bg-white/20 rounded-full flex items-center justify-center">
+                  <span className="text-white text-xl md:text-2xl font-bold">
                     {getGeometricIcon(idx)}
                   </span>
                 </div>
                 
                 {/* Answer text */}
-                <p className={`font-jakarta text-body-lg mt-12 ${
+                <p className={`font-jakarta text-body-sm md:text-body-lg mt-10 md:mt-12 ${
                   isAnswerLocked && idx !== currentQuestion.answer_index && selectedAnswer !== idx
                     ? 'text-on-surface-variant'
                     : 'text-white'
@@ -451,14 +467,14 @@ export default function SpeedQuizGame({
                 {/* Correct/Wrong indicator */}
                 {isAnswerLocked && idx === currentQuestion.answer_index && (
                   <div className="absolute top-3 right-3">
-                    <span className="material-symbols-outlined text-white text-[28px]">
+                    <span className="material-symbols-outlined text-white text-[24px] md:text-[28px]">
                       check_circle
                     </span>
                   </div>
                 )}
                 {isAnswerLocked && selectedAnswer === idx && idx !== currentQuestion.answer_index && (
                   <div className="absolute top-3 right-3">
-                    <span className="material-symbols-outlined text-white text-[28px]">
+                    <span className="material-symbols-outlined text-white text-[24px] md:text-[28px]">
                       cancel
                     </span>
                   </div>

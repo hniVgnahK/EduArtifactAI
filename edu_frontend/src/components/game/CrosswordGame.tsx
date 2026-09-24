@@ -64,6 +64,7 @@ export default function CrosswordGame({
   const [isGameOver, setIsGameOver] = useState(false);
   const [leaderboard, setLeaderboard] = useState<Leaderboard | null>(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [cellSize, setCellSize] = useState(40);
   const timerRef = useRef<number | null>(null);
   const isGameOverRef = useRef(false);
   const hasSubmittedRef = useRef(false);
@@ -77,6 +78,19 @@ export default function CrosswordGame({
   useEffect(() => {
     hasSubmittedRef.current = hasSubmitted;
   }, [hasSubmitted]);
+
+  // Dynamic cell size based on viewport
+  useEffect(() => {
+    const handleResize = () => {
+      const width = window.innerWidth;
+      if (width >= 1024) setCellSize(40);
+      else if (width >= 768) setCellSize(32);
+      else setCellSize(24);
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // Load crossword data
   useEffect(() => {
@@ -360,26 +374,27 @@ export default function CrosswordGame({
           cells.push(
             <div
               key={key}
-              className={`relative w-10 h-10 border transition-colors ${cellStyle}`}
+              className={`relative border transition-colors ${cellStyle}`}
+              style={{ width: cellSize, height: cellSize }}
             >
               {clueNumber && (
-                <span className="absolute top-0 left-0 text-[8px] font-bold text-on-surface-variant pl-0.5">
+                <span className="absolute top-0 left-0 text-[6px] md:text-[8px] font-bold text-on-surface-variant pl-0.5">
                   {clueNumber}
                 </span>
               )}
               {isWrongCell ? (
                 <div className="w-full h-full flex items-center justify-center relative">
                   {/* Chữ sai nhỏ gạch ngang ở góc trên */}
-                  <span className="absolute top-1 right-1 text-[10px] text-error line-through font-bold">
+                  <span className="absolute top-1 right-1 text-[8px] md:text-[10px] text-error line-through font-bold">
                     {(displayLetter as { correct: string; wrong: string }).wrong}
                   </span>
                   {/* Chữ đúng to ở giữa */}
-                  <span className="text-lg font-bold text-tertiary">
+                  <span className="text-sm md:text-lg font-bold text-tertiary">
                     {(displayLetter as { correct: string; wrong: string }).correct}
                   </span>
                 </div>
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-lg font-bold">
+                <div className="w-full h-full flex items-center justify-center text-sm md:text-lg font-bold">
                   {typeof displayLetter === 'string' ? displayLetter : ''}
                 </div>
               )}
@@ -389,7 +404,8 @@ export default function CrosswordGame({
           cells.push(
             <div
               key={key}
-              className="w-10 h-10 bg-surface-variant"
+              className="bg-surface-variant"
+              style={{ width: cellSize, height: cellSize }}
             />
           );
         }
@@ -576,7 +592,7 @@ export default function CrosswordGame({
           {/* Grid section */}
           <div className="lg:col-span-2">
             <div className="bg-surface-container-lowest backdrop-blur-sm rounded-3xl shadow-xl p-unit-lg border border-surface-container-high">
-              <div className="flex justify-center mb-unit-md">
+              <div className="flex justify-center mb-unit-md overflow-x-auto">
                 {renderGrid()}
               </div>
               

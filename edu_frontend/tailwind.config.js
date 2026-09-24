@@ -123,6 +123,7 @@ export default {
         'unit-xl': '2rem',
         'unit-2xl': '3rem',
         'unit-3xl': '4rem',
+        '70': '17.5rem', // 280px for QR code
       },
       borderRadius: {
         'DEFAULT': '0.5rem',

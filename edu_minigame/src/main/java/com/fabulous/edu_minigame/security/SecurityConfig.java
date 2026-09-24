@@ -52,10 +52,33 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(Arrays.asList("http://localhost:5173"));
+
+        // ✅ GIẢI PHÁP: Cho phép mọi origin với pattern matching ngrok
+        config.setAllowedOriginPatterns(Arrays.asList(
+                "http://localhost:5173",
+                "http://192.168.1.6:5173",
+                "https://curve-those-viewer.ngrok-free.dev"
+        ));
+
+        // Allow all HTTP methods
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+
+        // Allow all headers (including Authorization for JWT)
         config.setAllowedHeaders(Arrays.asList("*"));
-        config.setAllowCredentials(false);
+
+        // ✅ SỬA: Đổi từ false -> true để Spring gửi CORS headers
+        config.setAllowCredentials(true);
+
+        // ✅ THÊM: Expose headers để browser có thể đọc (quan trọng cho ngrok)
+        config.setExposedHeaders(Arrays.asList(
+                "Authorization",
+                "Content-Type",
+                "X-Requested-With"
+        ));
+
+        // ✅ THÊM: Cache preflight request 1 giờ (giảm số lượng OPTIONS request)
+        config.setMaxAge(3600L);
+
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;

@@ -76,7 +76,7 @@ export default function JoinGamePage() {
             value={pin}
             onChange={handlePinChange}
             onKeyPress={handleKeyPress}
-            className="w-full text-4xl md:text-5xl font-mono text-center border-2 border-gray-300 rounded-xl p-4 tracking-widest focus:border-primary-600 focus:ring-4 focus:ring-primary-600/20 focus:outline-none transition-all text-gray-900"
+            className="w-full text-3xl md:text-5xl font-mono text-center border-2 border-gray-300 rounded-xl p-3 md:p-4 tracking-wide md:tracking-widest focus:border-primary-600 focus:ring-4 focus:ring-primary-600/20 focus:outline-none transition-all text-gray-900"
             placeholder="______"
             autoFocus
           />

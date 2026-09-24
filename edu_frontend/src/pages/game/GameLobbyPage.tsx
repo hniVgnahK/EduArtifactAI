@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import QRCode from 'qrcode';
 import { apiService } from '../../services/api';
 import { websocketService } from '../../services/websocket';
 import { useAuth } from '../../context/AuthContext';
@@ -69,6 +70,7 @@ export default function GameLobbyPage() {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardType | null>(null);
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
 
   const isHost = Boolean(user && room && user.userId === room.hostUserId);
 
@@ -97,12 +99,31 @@ export default function GameLobbyPage() {
     }
   }, [code]);
 
+  const generateQRCode = useCallback(async () => {
+    if (!code) return;
+    try {
+      // Dùng VITE_PUBLIC_URL từ .env.local để QR code hoạt động trên mobile
+      // Fallback về window.location.origin nếu không có biến môi trường
+      const baseUrl = import.meta.env.VITE_PUBLIC_URL || window.location.origin;
+      const url = `${baseUrl}/game/join?code=${code}`;
+      const dataUrl = await QRCode.toDataURL(url, {
+        width: 280,
+        margin: 2,
+        color: { dark: '#181445', light: '#ffffff' }
+      });
+      setQrCodeDataUrl(dataUrl);
+    } catch (err) {
+      console.error('Failed to generate QR code:', err);
+    }
+  }, [code]);
+
   // Khoi tao: load room + kiem tra participant da luu (hoc sinh reload trang)
   useEffect(() => {
     if (!code) return;
     setStoredParticipant(getStoredParticipant(code));
     loadRoom();
-  }, [code, loadRoom]);
+    generateQRCode();
+  }, [code, loadRoom, generateQRCode]);
 
   // Load leaderboard khi game dang choi (cho host)
   useEffect(() => {
@@ -493,31 +514,50 @@ export default function GameLobbyPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-unit-lg">
           {/* LEFT: PIN + Room info + Controls */}
           <div className="lg:col-span-2 space-y-unit-lg">
-            {/* PIN Display */}
-            <div className="bg-surface-container-lowest rounded-3xl shadow-lg p-unit-xl text-center">
-              <h3 className="font-rubik text-label-md text-on-surface-variant uppercase tracking-wider mb-unit-sm">
+            {/* PIN Display + QR Code */}
+            <div className="bg-surface-container-lowest rounded-3xl shadow-lg p-unit-xl">
+              <h3 className="font-rubik text-label-md text-on-surface-variant uppercase tracking-wider mb-unit-sm text-center">
                 Mã phòng chơi
               </h3>
-              <div className="bg-primary-container rounded-2xl p-unit-xl mb-unit-md">
-                <div className="font-rubik text-headline-xl text-on-primary tracking-widest">
-                  {room.roomCode}
+              <div className="flex flex-col md:flex-row gap-unit-lg items-center justify-center">
+                {/* PIN Code */}
+                <div className="flex-1 w-full text-center">
+                  <div className="bg-primary-container rounded-2xl p-unit-xl mb-unit-md">
+                    <div className="font-rubik text-headline-lg md:text-headline-xl text-on-primary tracking-wide md:tracking-widest">
+                      {room.roomCode}
+                    </div>
+                  </div>
+                  <button
+                    onClick={handleCopyCode}
+                    className="inline-flex items-center gap-unit-xs px-unit-lg py-unit-sm bg-surface-container text-on-surface rounded-xl font-rubik text-label-lg hover:bg-surface-container-high transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">
+                      {copied ? 'check' : 'content_copy'}
+                    </span>
+                    {copied ? 'Đã sao chép!' : 'Sao chép mã'}
+                  </button>
                 </div>
+                
+                {/* QR Code */}
+                {qrCodeDataUrl && (
+                  <div className="bg-white p-unit-md rounded-2xl shadow-md">
+                    <img 
+                      src={qrCodeDataUrl} 
+                      alt="QR code tham gia phòng" 
+                      className="w-60 h-60 md:w-70 md:h-70"
+                    />
+                    <p className="text-center mt-unit-sm font-jakarta text-body-sm text-gray-600">
+                      Quét để tham gia
+                    </p>
+                  </div>
+                )}
               </div>
-              <button
-                onClick={handleCopyCode}
-                className="inline-flex items-center gap-unit-xs px-unit-lg py-unit-sm bg-surface-container text-on-surface rounded-xl font-rubik text-label-lg hover:bg-surface-container-high transition-colors"
-              >
-                <span className="material-symbols-outlined text-[20px]">
-                  {copied ? 'check' : 'content_copy'}
-                </span>
-                {copied ? 'Đã sao chép!' : 'Sao chép mã'}
-              </button>
             </div>
 
             {/* Game Info */}
             <div className="bg-surface-container-lowest rounded-3xl shadow-lg p-unit-lg">
               <h3 className="font-rubik text-headline-sm text-on-surface mb-unit-md">{room.artifactTitle}</h3>
-              <div className="grid grid-cols-3 gap-unit-md">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-unit-sm sm:gap-unit-md">
                 <div className="bg-primary-fixed rounded-xl p-unit-md">
                   <div className="flex items-center gap-unit-xs text-on-primary-fixed-variant mb-unit-2xs">
                     <span className="material-symbols-outlined text-[20px]">group</span>

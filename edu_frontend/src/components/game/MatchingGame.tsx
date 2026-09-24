@@ -398,7 +398,7 @@ export default function MatchingGame({
         )}
 
         {/* Game Board */}
-        <div className="grid md:grid-cols-2 gap-unit-lg mb-unit-lg">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-unit-lg mb-unit-lg">
           {/* Terms Column */}
           <div className="bg-surface-container-lowest rounded-2xl p-unit-lg shadow-md border border-surface-container-high">
             <h2 className="font-rubik text-headline-sm text-on-surface mb-unit-md flex items-center gap-unit-xs">
@@ -419,7 +419,7 @@ export default function MatchingGame({
                     onClick={() => handleTermClick(pair.id)}
                     disabled={isGameOver}
                     className={`
-                      w-full p-unit-md rounded-xl text-left transition-all font-jakarta text-body-md
+                      w-full min-h-[44px] py-unit-md px-unit-md rounded-xl text-left transition-all font-jakarta text-body-sm md:text-body-md
                       ${isSelected
                         ? 'bg-secondary-container text-on-secondary scale-105 shadow-3d-md shadow-[#8c0053]'
                         : hasError
@@ -455,7 +455,7 @@ export default function MatchingGame({
                     onClick={() => handleDefClick(pair.id)}
                     disabled={isGameOver || selectedTermId === null}
                     className={`
-                      w-full p-unit-md rounded-xl text-left transition-all font-jakarta text-body-sm
+                      w-full min-h-[44px] py-unit-md px-unit-md rounded-xl text-left transition-all font-jakarta text-body-sm md:text-body-md
                       ${isSelected
                         ? 'bg-primary text-on-primary scale-105 shadow-3d-md shadow-primary-dark'
                         : isHighlighted

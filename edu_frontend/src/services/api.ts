@@ -30,6 +30,8 @@ class ApiService {
       timeout: 30000,
       headers: {
         'Content-Type': 'application/json',
+        // ✅ Bypass ngrok browser warning (important for API calls)
+        'ngrok-skip-browser-warning': 'true',
       },
     });
 
@@ -38,6 +40,8 @@ class ApiService {
       if (this.token) {
         config.headers.Authorization = `Bearer ${this.token}`;
       }
+      // ✅ Ensure ngrok bypass header is always present
+      config.headers['ngrok-skip-browser-warning'] = 'true';
       return config;
     });
 
