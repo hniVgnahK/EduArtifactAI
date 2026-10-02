@@ -37,9 +37,19 @@ public interface AnalyticsService {
     List<QuestionAnalysisDTO> getQuestionAnalysisByUsername(String artifactId, String username);
     
     /**
+     * Phân tích chi tiết từng câu hỏi của một session cụ thể (theo roomCode) by username
+     */
+    List<QuestionAnalysisDTO> getQuestionAnalysisByRoomCode(String roomCode, String username);
+    
+    /**
      * Xuất báo cáo Excel cho một artifact by username
      */
     byte[] exportArtifactAnalysisExcelByUsername(String artifactId, String username);
+    
+    /**
+     * Xuất báo cáo Excel cho một session cụ thể (theo roomCode) by username
+     */
+    byte[] exportSessionAnalysisExcel(String roomCode, String username);
     
     /**
      * Lấy lịch sử leaderboard theo thời gian

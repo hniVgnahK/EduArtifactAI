@@ -53,13 +53,14 @@ public interface GameRoomRepository extends JpaRepository<GameRoom, UUID> {
     /**
      * Lay danh sach phong game cua giao vien co phan trang, loc theo loai game va khoang thoi gian tao phong.
      * Cac tham so filter la optional (NULL nghia la khong loc theo dieu kien do).
+     * Su dung COALESCE de tranh loi PostgreSQL "could not determine data type of parameter".
      */
     @Query("SELECT gr FROM GameRoom gr " +
            "JOIN gr.gameArtifact ga " +
            "WHERE ga.lecture.user.id = :teacherId " +
-           "AND (:gameType IS NULL OR ga.artifactType = :gameType) " +
-           "AND (:fromDate IS NULL OR gr.createdAt >= :fromDate) " +
-           "AND (:toDate IS NULL OR gr.createdAt <= :toDate) " +
+           "AND ga.artifactType = COALESCE(:gameType, ga.artifactType) " +
+           "AND gr.createdAt >= COALESCE(:fromDate, gr.createdAt) " +
+           "AND gr.createdAt <= COALESCE(:toDate, gr.createdAt) " +
            "ORDER BY gr.createdAt DESC")
     Page<GameRoom> findAllRoomsByTeacherFiltered(
             @Param("teacherId") UUID teacherId,

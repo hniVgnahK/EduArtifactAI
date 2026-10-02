@@ -18,7 +18,8 @@ export default function AnalyticsPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [sessionHistory, setSessionHistory] = useState<GameSessionHistory[]>([]);
   const [sessionTrend, setSessionTrend] = useState<GameSessionHistory[]>([]);
-  const [selectedArtifactId, setSelectedArtifactId] = useState<string>('');
+  const [selectedRoomCode, setSelectedRoomCode] = useState<string>('');
+  const [selectedSession, setSelectedSession] = useState<GameSessionHistory | null>(null);
   const [questionAnalysis, setQuestionAnalysis] = useState<QuestionAnalysis[]>([]);
   
   // Pagination & Filter state
@@ -27,6 +28,9 @@ export default function AnalyticsPage() {
   const [filterGameType, setFilterGameType] = useState<string>('');
   const [filterFromDate, setFilterFromDate] = useState<string>('');
   const [filterToDate, setFilterToDate] = useState<string>('');
+  
+  // Chart filter state
+  const [chartFilterGameType, setChartFilterGameType] = useState<string>('');
   
   const [isLoadingStats, setIsLoadingStats] = useState(true);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
@@ -86,10 +90,10 @@ export default function AnalyticsPage() {
     }
   };
 
-  const loadQuestionAnalysis = async (artifactId: string) => {
+  const loadQuestionAnalysisBySession = async (roomCode: string) => {
     try {
       setIsLoadingQuestions(true);
-      const response = await apiService.getQuestionAnalysis(artifactId);
+      const response = await apiService.getQuestionAnalysisBySession(roomCode);
       setQuestionAnalysis(response.data);
     } catch (err: any) {
       console.error('Failed to load question analysis:', err);
@@ -99,29 +103,25 @@ export default function AnalyticsPage() {
     }
   };
 
-  const handleExportArtifactAnalysis = async (artifactId: string) => {
+  const handleSelectSession = (session: GameSessionHistory) => {
+    setSelectedRoomCode(session.roomCode);
+    setSelectedSession(session);
+    loadQuestionAnalysisBySession(session.roomCode);
+  };
+
+  const handleExportSessionAnalysis = async (roomCode: string) => {
     try {
-      const blob = await apiService.exportArtifactAnalysis(artifactId);
+      const blob = await apiService.exportSessionAnalysis(roomCode);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `artifact_${artifactId}_analysis.xlsx`;
+      a.download = `session_${roomCode}_analysis.xlsx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
     } catch (err: any) {
       setError(err.message || 'Failed to export analysis');
-    }
-  };
-
-  const handleSelectArtifact = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const artifactId = e.target.value;
-    setSelectedArtifactId(artifactId);
-    if (artifactId) {
-      loadQuestionAnalysis(artifactId);
-    } else {
-      setQuestionAnalysis([]);
     }
   };
 
@@ -132,25 +132,31 @@ export default function AnalyticsPage() {
     setCurrentPage(0);
   };
 
-  // Prepare chart data
-  const gameTypeData = stats ? Object.entries(stats.gameTypeDistribution).map(([name, value]) => ({
-    name: name.replace('_', ' '),
-    value
-  })) : [];
+  // Prepare chart data with filter support
+  const gameTypeData = stats ? Object.entries(stats.gameTypeDistribution)
+    .filter(([name]) => !chartFilterGameType || name === chartFilterGameType)
+    .map(([name, value]) => ({
+      name: name.replace('_', ' '),
+      value
+    })) : [];
 
   // Diem trung binh theo loai game (BarChart moi)
-  const averageScoreByTypeData = stats?.averageScoreByGameType ? Object.entries(stats.averageScoreByGameType).map(([type, score]) => ({
-    name: type.replace('_', ' '),
-    score: Math.round(score * 100) / 100
-  })) : [];
+  const averageScoreByTypeData = stats?.averageScoreByGameType ? Object.entries(stats.averageScoreByGameType)
+    .filter(([type]) => !chartFilterGameType || type === chartFilterGameType)
+    .map(([type, score]) => ({
+      name: type.replace('_', ' '),
+      score: Math.round(score * 100) / 100
+    })) : [];
 
   // Session trend data - dung sessionTrend rieng, khong dung sessionHistory da phan trang
-  const sessionTrendData = sessionTrend.slice(0, 20).reverse().map((session) => ({
-    date: new Date(session.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-    gameType: session.gameType,
-    participants: session.participantCount,
-    avgScore: Math.round(session.averageScore)
-  }));
+  const sessionTrendData = sessionTrend.slice(0, 20).reverse()
+    .filter(session => !chartFilterGameType || session.gameType === chartFilterGameType)
+    .map((session) => ({
+      date: new Date(session.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      gameType: session.gameType,
+      participants: session.participantCount,
+      avgScore: Math.round(session.averageScore)
+    }));
 
   // Tach trend theo tung loai game
   const trendByType: Record<string, { date: string; avgScore: number; participants: number }[]> = {};
@@ -278,6 +284,31 @@ export default function AnalyticsPage() {
                 </svg>
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* Chart Filter Bar */}
+        <div className="bg-white rounded-lg shadow p-4 mb-6">
+          <div className="flex items-center gap-4">
+            <label className="text-sm font-medium text-gray-700">Filter Charts by Game Type:</label>
+            <select
+              value={chartFilterGameType}
+              onChange={(e) => setChartFilterGameType(e.target.value)}
+              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">All Game Types</option>
+              <option value="SPEED_QUIZ">Speed Quiz</option>
+              <option value="MATCHING_PAIR">Matching Pair</option>
+              <option value="CROSSWORD">Crossword</option>
+            </select>
+            {chartFilterGameType && (
+              <button
+                onClick={() => setChartFilterGameType('')}
+                className="text-sm text-blue-600 hover:text-blue-800"
+              >
+                Clear Filter
+              </button>
+            )}
           </div>
         </div>
 
@@ -421,7 +452,15 @@ export default function AnalyticsPage() {
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {sessionHistory.map((session) => (
-                    <tr key={session.roomCode} className="hover:bg-gray-50">
+                    <tr 
+                      key={session.roomCode} 
+                      onClick={() => handleSelectSession(session)}
+                      className={`cursor-pointer transition ${
+                        selectedRoomCode === session.roomCode 
+                          ? 'bg-blue-50 hover:bg-blue-100' 
+                          : 'hover:bg-gray-50'
+                      }`}
+                    >
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                         {session.roomCode}
                       </td>
@@ -485,11 +524,18 @@ export default function AnalyticsPage() {
         {/* Question Analysis Section */}
         <div className="bg-white rounded-lg shadow">
           <div className="px-6 py-4 border-b border-gray-200">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Question Analysis</h3>
-              {selectedArtifactId && (
+            <div className="flex justify-between items-center">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">Question Analysis</h3>
+                {selectedSession && (
+                  <p className="text-sm text-gray-600">
+                    Analyzing session: <span className="font-medium">{selectedSession.roomCode}</span> - {selectedSession.artifactTitle}
+                  </p>
+                )}
+              </div>
+              {selectedRoomCode && (
                 <button
-                  onClick={() => handleExportArtifactAnalysis(selectedArtifactId)}
+                  onClick={() => handleExportSessionAnalysis(selectedRoomCode)}
                   className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -499,28 +545,13 @@ export default function AnalyticsPage() {
                 </button>
               )}
             </div>
-            <div className="flex gap-4 items-center">
-              <label className="text-sm font-medium text-gray-700">Select Artifact:</label>
-              <select
-                value={selectedArtifactId}
-                onChange={handleSelectArtifact}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-              >
-                <option value="">-- Choose an artifact --</option>
-                {sessionHistory.map((session) => (
-                  <option key={session.roomCode} value={session.artifactId}>
-                    {session.artifactTitle} ({session.roomCode})
-                  </option>
-                ))}
-              </select>
-            </div>
           </div>
           <div className="p-6">
             {isLoadingQuestions ? (
               <p className="text-center text-gray-500 py-8">Loading analysis...</p>
             ) : questionAnalysis.length === 0 ? (
               <p className="text-center text-gray-500 py-8">
-                {selectedArtifactId ? 'No question data available for this artifact' : 'Select an artifact to view question analysis'}
+                {selectedRoomCode ? 'No question data available for this session' : 'Select a session from the table above to view question analysis'}
               </p>
             ) : (
               <div className="space-y-4">
@@ -542,11 +573,11 @@ export default function AnalyticsPage() {
                           ? 'bg-yellow-100 text-yellow-800'
                           : 'bg-red-100 text-red-800'
                       }`}>
-                        {q.correctRate.toFixed(1)}% correct
+                        {(q.correctRate * 100).toFixed(1)}% correct
                       </span>
                     </div>
                     <p className="text-sm text-gray-600">Total answers: {q.totalAnswers}</p>
-                    {q.correctRate < 50 && (
+                    {q.correctRate < 0.5 && (
                       <p className="text-sm text-red-600 mt-2">
                         ⚠️ This question has a low correct rate. Consider reviewing the content or rephrasing the question.
                       </p>

@@ -22,4 +22,14 @@ public interface QuestionAnswerRepository extends JpaRepository<QuestionAnswer, 
      */
     @Query("SELECT qa FROM QuestionAnswer qa WHERE qa.gameArtifact.id = :artifactId")
     List<QuestionAnswer> findByGameArtifactId(@Param("artifactId") UUID artifactId);
+    
+    /**
+     * Lấy tất cả câu trả lời cho một session cụ thể (theo roomCode).
+     * Dùng để tính Question Analysis riêng cho từng session chơi.
+     */
+    @Query("SELECT qa FROM QuestionAnswer qa " +
+           "JOIN qa.participantScore ps " +
+           "JOIN ps.gameRoom gr " +
+           "WHERE gr.roomCode = :roomCode")
+    List<QuestionAnswer> findByRoomCode(@Param("roomCode") String roomCode);
 }

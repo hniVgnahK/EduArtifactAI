@@ -321,6 +321,144 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<QuestionAnalysisDTO> getQuestionAnalysisByRoomCode(String roomCode, String username) {
+        log.info("[AnalyticsService] Analyzing questions for session: {}", roomCode);
+
+        User user = userRepository.findByEmail(username)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        
+        UUID teacherUUID = user.getId();
+
+        // Verify ownership: check xem room này có thuộc về giáo viên này không
+        GameRoom room = roomRepository.findByRoomCode(roomCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
+        
+        if (!room.getHostUser().getId().equals(teacherUUID)) {
+            throw new ResourceNotFoundException("Room not found");
+        }
+
+        GameArtifact artifact = room.getGameArtifact();
+
+        // Lấy câu trả lời CHỈ của session này (theo roomCode)
+        List<QuestionAnswer> allAnswers = questionAnswerRepository.findByRoomCode(roomCode);
+        Map<Integer, List<QuestionAnswer>> answersByQuestionIndex = allAnswers.stream()
+                .collect(Collectors.groupingBy(QuestionAnswer::getQuestionIndex));
+
+        // Parse content JSON để lấy danh sách câu hỏi/cặp/từ
+        List<QuestionAnalysisDTO> analysis = new ArrayList<>();
+        
+        try {
+            JsonNode contentNode = objectMapper.readTree(artifact.getContentJson());
+            JsonNode itemsNode = null;
+            String textField = "question";
+
+            // Xử lý các format khác nhau theo loại game
+            if (contentNode.isArray()) {
+                itemsNode = contentNode; // Speed Quiz format cũ
+            } else if (contentNode.has("questions")) {
+                itemsNode = contentNode.get("questions"); // Speed Quiz
+            } else if (contentNode.has("pairs")) {
+                itemsNode = contentNode.get("pairs"); // Matching Pair
+                textField = "term";
+            } else if (contentNode.has("clues")) {
+                itemsNode = contentNode.get("clues"); // Crossword
+                textField = "clue";
+            }
+
+            if (itemsNode == null || !itemsNode.isArray()) {
+                return analysis;
+            }
+
+            // Phân tích từng câu hỏi/cặp/từ dựa trên dữ liệu trả lời thực tế
+            for (int i = 0; i < itemsNode.size(); i++) {
+                JsonNode itemNode = itemsNode.get(i);
+
+                // Matching/Crossword dùng "id" của item làm questionIndex, Speed Quiz dùng thứ tự i
+                int questionIndex = itemNode.has("id") ? itemNode.get("id").asInt() : i;
+
+                String questionText = resolveQuestionText(itemNode, textField);
+
+                List<QuestionAnswer> questionAnswers = answersByQuestionIndex.getOrDefault(
+                        questionIndex, Collections.emptyList());
+
+                int totalAnswers = questionAnswers.size();
+                int correctAnswers = (int) questionAnswers.stream()
+                        .filter(qa -> Boolean.TRUE.equals(qa.getIsCorrect()))
+                        .count();
+                double correctRate = totalAnswers > 0 ? (double) correctAnswers / totalAnswers : 0.0;
+
+                // answerDistribution chỉ có ý nghĩa với Speed Quiz (option A/B/C/D)
+                Map<String, Integer> answerDistribution = questionAnswers.stream()
+                        .filter(qa -> qa.getSelectedAnswer() != null)
+                        .collect(Collectors.groupingBy(
+                                qa -> String.valueOf(qa.getSelectedAnswer()),
+                                Collectors.collectingAndThen(Collectors.counting(), Long::intValue)
+                        ));
+
+                analysis.add(QuestionAnalysisDTO.builder()
+                        .questionIndex(questionIndex)
+                        .questionText(questionText)
+                        .correctRate(Math.round(correctRate * 10000.0) / 10000.0)
+                        .totalAnswers(totalAnswers)
+                        .answerDistribution(answerDistribution)
+                        .build());
+            }
+
+        } catch (Exception e) {
+            log.error("[AnalyticsService] Error parsing content JSON", e);
+        }
+
+        return analysis;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] exportSessionAnalysisExcel(String roomCode, String username) {
+        log.info("[AnalyticsService] Exporting Excel for session: {}", roomCode);
+
+        User user = userRepository.findByEmail(username)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        
+        UUID teacherUUID = user.getId();
+
+        // Verify ownership
+        GameRoom room = roomRepository.findByRoomCode(roomCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Room not found"));
+        
+        if (!room.getHostUser().getId().equals(teacherUUID)) {
+            throw new ResourceNotFoundException("Room not found");
+        }
+
+        GameArtifact artifact = room.getGameArtifact();
+
+        // Lấy analysis data cho session này
+        List<QuestionAnalysisDTO> questionAnalysis = getQuestionAnalysisByRoomCode(roomCode, username);
+        
+        // Lấy session info
+        List<ParticipantScore> participants = participantScoreRepository.findByGameRoom(room);
+        Double avgScore = participants.stream()
+                .mapToInt(ParticipantScore::getScore)
+                .average()
+                .orElse(0.0);
+
+        GameSessionHistoryDTO session = GameSessionHistoryDTO.builder()
+                .roomCode(room.getRoomCode())
+                .artifactId(artifact.getId().toString())
+                .artifactTitle(artifact.getTitle())
+                .gameType(artifact.getArtifactType())
+                .createdAt(room.getCreatedAt())
+                .participantCount(participants.size())
+                .averageScore(avgScore)
+                .hasStarted(room.getStatus().name().equals("IN_PROGRESS") || room.getStatus().name().equals("FINISHED"))
+                .hasEnded(room.getStatus().name().equals("FINISHED"))
+                .build();
+
+        // Delegate to ExportService (pass single session as list)
+        return exportService.generateArtifactAnalysisExcel(artifact, List.of(session), questionAnalysis);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> getLeaderboardHistory(String roomCode) {
         log.info("[AnalyticsService] Getting leaderboard history for room: {}", roomCode);
 

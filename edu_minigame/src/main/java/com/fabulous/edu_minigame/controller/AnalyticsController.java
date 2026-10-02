@@ -107,6 +107,25 @@ public class AnalyticsController {
     }
 
     /**
+     * GET /api/analytics/sessions/{roomCode}/questions
+     * Phân tích chi tiết từng câu hỏi của một session cụ thể (theo roomCode)
+     * - Tỷ lệ trả lời đúng
+     * - Phân bố câu trả lời
+     */
+    @GetMapping("/sessions/{roomCode}/questions")
+    public ResponseEntity<ApiResponse<List<QuestionAnalysisDTO>>> getQuestionAnalysisBySession(
+            @PathVariable String roomCode,
+            Authentication auth) {
+        log.info("[Analytics] Getting question analysis for session: {}, user: {}", 
+                roomCode, auth.getName());
+        
+        List<QuestionAnalysisDTO> analysis = analyticsService.getQuestionAnalysisByRoomCode(
+                roomCode, auth.getName());
+        
+        return ResponseEntity.ok(ApiResponse.success("Question analysis retrieved successfully", analysis));
+    }
+
+    /**
      * GET /api/analytics/artifacts/{artifactId}/export/excel
      * Xuất báo cáo Excel cho một artifact
      */
@@ -123,6 +142,26 @@ public class AnalyticsController {
         return ResponseEntity.ok()
                 .header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                 .header("Content-Disposition", "attachment; filename=artifact_" + artifactId + "_analysis.xlsx")
+                .body(excelData);
+    }
+
+    /**
+     * GET /api/analytics/sessions/{roomCode}/export/excel
+     * Xuất báo cáo Excel cho một session cụ thể
+     */
+    @GetMapping("/sessions/{roomCode}/export/excel")
+    public ResponseEntity<byte[]> exportSessionAnalysisExcel(
+            @PathVariable String roomCode,
+            Authentication auth) {
+        log.info("[Analytics] Exporting Excel for session: {}, user: {}", 
+                roomCode, auth.getName());
+        
+        byte[] excelData = analyticsService.exportSessionAnalysisExcel(
+                roomCode, auth.getName());
+        
+        return ResponseEntity.ok()
+                .header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .header("Content-Disposition", "attachment; filename=session_" + roomCode + "_analysis.xlsx")
                 .body(excelData);
     }
 

@@ -224,8 +224,22 @@ class ApiService {
     return response.data;
   }
 
+  async getQuestionAnalysisBySession(roomCode: string): Promise<ApiResponse<QuestionAnalysis[]>> {
+    const response = await this.client.get<ApiResponse<QuestionAnalysis[]>>(
+      `/analytics/sessions/${roomCode}/questions`
+    );
+    return response.data;
+  }
+
   async exportArtifactAnalysis(artifactId: string): Promise<Blob> {
     const response = await this.client.get(`/analytics/artifacts/${artifactId}/export/excel`, {
+      responseType: 'blob',
+    });
+    return response.data;
+  }
+
+  async exportSessionAnalysis(roomCode: string): Promise<Blob> {
+    const response = await this.client.get(`/analytics/sessions/${roomCode}/export/excel`, {
       responseType: 'blob',
     });
     return response.data;
