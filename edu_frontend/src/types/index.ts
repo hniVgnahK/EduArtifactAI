@@ -118,11 +118,19 @@ export interface RoomQuestions {
   contentJson: string;
 }
 
+// Answer detail - dung de tracking cau tra loi cho Question Analysis
+export interface AnswerDetail {
+  questionIndex: number;
+  selectedAnswer?: number | null; // chi dung cho Speed Quiz, null cho Matching/Crossword
+  isCorrect: boolean;
+}
+
 // Score update payload
 export interface ScoreUpdateRequest {
   scoreIncrease: number;
   newStreak: number;
   timeSpent?: number;
+  answers?: AnswerDetail[];
 }
 
 // Speed Quiz Question Structure
@@ -197,6 +205,25 @@ export interface DashboardStats {
   totalStudentsParticipated: number;
   averageScore: number;
   gameTypeDistribution: Record<string, number>;
+  averageScoreByGameType: Record<string, number>; // Diem TB rieng theo tung loai game
+}
+
+// Paged response wrapper (Spring Data Page)
+export interface PagedResponse<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number; // current page index (0-based)
+  size: number;
+}
+
+// Filter cho session history
+export interface SessionHistoryFilter {
+  page?: number;
+  size?: number;
+  gameType?: string;
+  fromDate?: string; // yyyy-MM-dd
+  toDate?: string;
 }
 
 export interface GameSessionHistory {

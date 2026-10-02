@@ -174,20 +174,6 @@ export default function SpeedQuizGame({
     }
   };
 
-  const submitScoreToBackend = useCallback(
-    async (newScore: number, newStreak: number) => {
-      try {
-        await apiService.updateScore(participantId, {
-          scoreIncrease: newScore,
-          newStreak,
-        });
-      } catch (err) {
-        console.error('Khong the cap nhat diem:', err);
-      }
-    },
-    [participantId]
-  );
-
   const advanceToNext = useCallback(() => {
     if (advanceTimeoutRef.current !== null) {
       clearTimeout(advanceTimeoutRef.current);
@@ -235,11 +221,24 @@ export default function SpeedQuizGame({
       setScore(finalScore);
       setStreak(newStreak);
 
-      await submitScoreToBackend(scoreIncrease, newStreak);
+      // Gửi kèm thông tin câu trả lời cho Question Analysis
+      try {
+        await apiService.updateScore(participantId, {
+          scoreIncrease,
+          newStreak,
+          answers: [{
+            questionIndex: currentIndex,
+            selectedAnswer: answerIndex,
+            isCorrect
+          }]
+        });
+      } catch (err) {
+        console.error('Khong the cap nhat diem:', err);
+      }
 
       advanceToNext();
     },
-    [isAnswerLocked, questions, currentIndex, gameInfo, streak, score, submitScoreToBackend, advanceToNext]
+    [isAnswerLocked, questions, currentIndex, gameInfo, streak, score, participantId, advanceToNext]
   );
 
   const handleTimeUp = useCallback(() => {

@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { apiService } from '../../services/api';
-import type { DashboardStats, GameSessionHistory, QuestionAnalysis } from '../../types';
+import type { DashboardStats, GameSessionHistory, QuestionAnalysis, SessionHistoryFilter } from '../../types';
 import {
-  LineChart, Line, PieChart, Pie,
+  LineChart, Line, PieChart, Pie, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer, Cell
 } from 'recharts';
@@ -17,8 +17,16 @@ export default function AnalyticsPage() {
   
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [sessionHistory, setSessionHistory] = useState<GameSessionHistory[]>([]);
+  const [sessionTrend, setSessionTrend] = useState<GameSessionHistory[]>([]);
   const [selectedArtifactId, setSelectedArtifactId] = useState<string>('');
   const [questionAnalysis, setQuestionAnalysis] = useState<QuestionAnalysis[]>([]);
+  
+  // Pagination & Filter state
+  const [currentPage, setCurrentPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [filterGameType, setFilterGameType] = useState<string>('');
+  const [filterFromDate, setFilterFromDate] = useState<string>('');
+  const [filterToDate, setFilterToDate] = useState<string>('');
   
   const [isLoadingStats, setIsLoadingStats] = useState(true);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
@@ -28,8 +36,13 @@ export default function AnalyticsPage() {
   // Load dashboard stats on mount
   useEffect(() => {
     loadDashboardStats();
-    loadSessionHistory();
+    loadSessionTrend();
   }, []);
+
+  // Reload session history when filter or page changes
+  useEffect(() => {
+    loadSessionHistory();
+  }, [currentPage, filterGameType, filterFromDate, filterToDate]);
 
   const loadDashboardStats = async () => {
     try {
@@ -47,12 +60,29 @@ export default function AnalyticsPage() {
   const loadSessionHistory = async () => {
     try {
       setIsLoadingHistory(true);
-      const response = await apiService.getSessionHistory();
-      setSessionHistory(response.data);
+      const filter: SessionHistoryFilter = {
+        page: currentPage,
+        size: 10,
+        gameType: filterGameType || undefined,
+        fromDate: filterFromDate || undefined,
+        toDate: filterToDate || undefined,
+      };
+      const response = await apiService.getSessionHistory(filter);
+      setSessionHistory(response.data.content);
+      setTotalPages(response.data.totalPages);
     } catch (err: any) {
       console.error('Failed to load session history:', err);
     } finally {
       setIsLoadingHistory(false);
+    }
+  };
+
+  const loadSessionTrend = async () => {
+    try {
+      const response = await apiService.getSessionTrend();
+      setSessionTrend(response.data);
+    } catch (err: any) {
+      console.error('Failed to load session trend:', err);
     }
   };
 
@@ -95,17 +125,57 @@ export default function AnalyticsPage() {
     }
   };
 
+  const handleFilterReset = () => {
+    setFilterGameType('');
+    setFilterFromDate('');
+    setFilterToDate('');
+    setCurrentPage(0);
+  };
+
   // Prepare chart data
   const gameTypeData = stats ? Object.entries(stats.gameTypeDistribution).map(([name, value]) => ({
     name: name.replace('_', ' '),
     value
   })) : [];
 
-  const sessionTrendData = sessionHistory.slice(0, 10).reverse().map((session, index) => ({
-    name: `Session ${index + 1}`,
+  // Diem trung binh theo loai game (BarChart moi)
+  const averageScoreByTypeData = stats?.averageScoreByGameType ? Object.entries(stats.averageScoreByGameType).map(([type, score]) => ({
+    name: type.replace('_', ' '),
+    score: Math.round(score * 100) / 100
+  })) : [];
+
+  // Session trend data - dung sessionTrend rieng, khong dung sessionHistory da phan trang
+  const sessionTrendData = sessionTrend.slice(0, 20).reverse().map((session) => ({
+    date: new Date(session.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    gameType: session.gameType,
     participants: session.participantCount,
     avgScore: Math.round(session.averageScore)
   }));
+
+  // Tach trend theo tung loai game
+  const trendByType: Record<string, { date: string; avgScore: number; participants: number }[]> = {};
+  sessionTrendData.forEach((item) => {
+    if (!trendByType[item.gameType]) {
+      trendByType[item.gameType] = [];
+    }
+    trendByType[item.gameType].push({
+      date: item.date,
+      avgScore: item.avgScore,
+      participants: item.participants
+    });
+  });
+
+  // Merge data theo date cho LineChart (moi date co diem cua tung loai game)
+  const dateMap = new Map<string, any>();
+  sessionTrendData.forEach((item) => {
+    if (!dateMap.has(item.date)) {
+      dateMap.set(item.date, { date: item.date });
+    }
+    const entry = dateMap.get(item.date);
+    entry[`${item.gameType}_score`] = item.avgScore;
+    entry[`${item.gameType}_participants`] = item.participants;
+  });
+  const trendChartData = Array.from(dateMap.values());
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -241,33 +311,96 @@ export default function AnalyticsPage() {
             )}
           </div>
 
-          {/* Session Trend */}
+          {/* Average Score by Game Type - NEW */}
           <div className="bg-white rounded-lg shadow p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Recent Session Trends</h3>
-            {sessionTrendData.length > 0 ? (
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Average Score by Game Type</h3>
+            {averageScoreByTypeData.length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={sessionTrendData}>
+                <BarChart data={averageScoreByTypeData}>
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="name" />
-                  <YAxis yAxisId="left" />
-                  <YAxis yAxisId="right" orientation="right" />
+                  <YAxis />
                   <Tooltip />
-                  <Legend />
-                  <Line yAxisId="left" type="monotone" dataKey="participants" stroke="#3B82F6" name="Participants" />
-                  <Line yAxisId="right" type="monotone" dataKey="avgScore" stroke="#10B981" name="Avg Score" />
-                </LineChart>
+                  <Bar dataKey="score" fill="#3B82F6" />
+                </BarChart>
               </ResponsiveContainer>
             ) : (
-              <p className="text-center text-gray-500 py-12">No sessions yet</p>
+              <p className="text-center text-gray-500 py-12">No data available</p>
             )}
           </div>
         </div>
 
-        {/* Session History Table */}
+        {/* Session Trend by Game Type - UPDATED */}
+        <div className="bg-white rounded-lg shadow p-6 mb-8">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Session Trends by Game Type</h3>
+          {trendChartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height={350}>
+              <LineChart data={trendChartData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" />
+                <YAxis />
+                <Tooltip />
+                <Legend />
+                <Line type="monotone" dataKey="SPEED_QUIZ_score" stroke="#3B82F6" name="Speed Quiz Score" strokeWidth={2} />
+                <Line type="monotone" dataKey="MATCHING_PAIR_score" stroke="#10B981" name="Matching Pair Score" strokeWidth={2} />
+                <Line type="monotone" dataKey="CROSSWORD_score" stroke="#F59E0B" name="Crossword Score" strokeWidth={2} />
+              </LineChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-center text-gray-500 py-12">No trend data available</p>
+          )}
+        </div>
+
+        {/* Session History Table with Filter */}
         <div className="bg-white rounded-lg shadow mb-8">
           <div className="px-6 py-4 border-b border-gray-200">
-            <h3 className="text-lg font-semibold text-gray-900">Game Session History</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Game Session History</h3>
+            
+            {/* Filter Controls */}
+            <div className="flex flex-wrap gap-4 items-end">
+              <div className="flex-1 min-w-[200px]">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Game Type</label>
+                <select
+                  value={filterGameType}
+                  onChange={(e) => { setFilterGameType(e.target.value); setCurrentPage(0); }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">All Types</option>
+                  <option value="SPEED_QUIZ">Speed Quiz</option>
+                  <option value="MATCHING_PAIR">Matching Pair</option>
+                  <option value="CROSSWORD">Crossword</option>
+                </select>
+              </div>
+              
+              <div className="flex-1 min-w-[200px]">
+                <label className="block text-sm font-medium text-gray-700 mb-1">From Date</label>
+                <input
+                  type="date"
+                  value={filterFromDate}
+                  onChange={(e) => { setFilterFromDate(e.target.value); setCurrentPage(0); }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              
+              <div className="flex-1 min-w-[200px]">
+                <label className="block text-sm font-medium text-gray-700 mb-1">To Date</label>
+                <input
+                  type="date"
+                  value={filterToDate}
+                  onChange={(e) => { setFilterToDate(e.target.value); setCurrentPage(0); }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              
+              <button
+                onClick={handleFilterReset}
+                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition"
+              >
+                Reset Filter
+              </button>
+            </div>
           </div>
+          
           <div className="overflow-x-auto">
             {isLoadingHistory ? (
               <p className="text-center text-gray-500 py-8">Loading...</p>
@@ -322,6 +455,31 @@ export default function AnalyticsPage() {
               </table>
             )}
           </div>
+          
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="px-6 py-4 border-t border-gray-200 flex justify-between items-center">
+              <div className="text-sm text-gray-600">
+                Page {currentPage + 1} of {totalPages}
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setCurrentPage(Math.max(0, currentPage - 1))}
+                  disabled={currentPage === 0}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                >
+                  Previous
+                </button>
+                <button
+                  onClick={() => setCurrentPage(Math.min(totalPages - 1, currentPage + 1))}
+                  disabled={currentPage >= totalPages - 1}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Question Analysis Section */}

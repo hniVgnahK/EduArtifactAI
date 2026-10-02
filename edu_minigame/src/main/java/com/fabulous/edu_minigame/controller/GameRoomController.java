@@ -108,13 +108,16 @@ public class GameRoomController {
     @PostMapping("/participants/{participantId}/score")
     public ResponseEntity<ApiResponse<ParticipantScoreResponse>> updateScore(
             @PathVariable java.util.UUID participantId,
-            @RequestBody java.util.Map<String, Integer> scoreUpdate) {
-        int scoreIncrease = scoreUpdate.getOrDefault("scoreIncrease", 0);
-        int newStreak = scoreUpdate.getOrDefault("newStreak", 0);
-        Integer timeSpent = scoreUpdate.get("timeSpent");
-        log.debug("Cap nhat diem participant {} - increase={}, streak={}, timeSpent={}", 
-                  participantId, scoreIncrease, newStreak, timeSpent);
-        ParticipantScoreResponse response = gameRoomService.updateScore(participantId, scoreIncrease, newStreak, timeSpent);
+            @RequestBody com.fabulous.edu_minigame.dto.Request.ScoreUpdateRequest scoreUpdate) {
+        int scoreIncrease = scoreUpdate.getScoreIncrease() != null ? scoreUpdate.getScoreIncrease() : 0;
+        int newStreak = scoreUpdate.getNewStreak() != null ? scoreUpdate.getNewStreak() : 0;
+        Integer timeSpent = scoreUpdate.getTimeSpent();
+        java.util.List<com.fabulous.edu_minigame.dto.Request.AnswerDetail> answers = scoreUpdate.getAnswers();
+        
+        log.debug("Cap nhat diem participant {} - increase={}, streak={}, timeSpent={}, answersCount={}", 
+                  participantId, scoreIncrease, newStreak, timeSpent, answers != null ? answers.size() : 0);
+        
+        ParticipantScoreResponse response = gameRoomService.updateScore(participantId, scoreIncrease, newStreak, timeSpent, answers);
         return ResponseEntity.ok(ApiResponse.success("Cap nhat diem thanh cong", response));
     }
 

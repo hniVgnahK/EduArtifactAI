@@ -1,5 +1,6 @@
 package com.fabulous.edu_minigame.service;
 
+import com.fabulous.edu_minigame.dto.Request.AnswerDetail;
 import com.fabulous.edu_minigame.dto.Request.CreateRoomRequest;
 import com.fabulous.edu_minigame.dto.Request.JoinRoomRequest;
 import com.fabulous.edu_minigame.dto.Response.GameRoomResponse;
@@ -8,6 +9,7 @@ import com.fabulous.edu_minigame.dto.Response.LeaderboardResponse;
 import com.fabulous.edu_minigame.dto.Response.ParticipantScoreResponse;
 import com.fabulous.edu_minigame.dto.Response.RoomQuestionsResponse;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -60,4 +62,9 @@ public interface GameRoomService {
      * Update player score with optional timeSpent.
      */
     ParticipantScoreResponse updateScore(UUID participantId, int scoreIncrease, int newStreak, Integer timeSpent);
+
+    /**
+     * Update player score with optional timeSpent and answer details for Question Analysis tracking.
+     */
+    ParticipantScoreResponse updateScore(UUID participantId, int scoreIncrease, int newStreak, Integer timeSpent, List<AnswerDetail> answers);
 }

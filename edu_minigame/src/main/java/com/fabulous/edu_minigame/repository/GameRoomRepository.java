@@ -1,11 +1,14 @@
 package com.fabulous.edu_minigame.repository;
 
 import com.fabulous.edu_minigame.entity.GameRoom;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,4 +49,22 @@ public interface GameRoomRepository extends JpaRepository<GameRoom, UUID> {
      */
     @Query("SELECT gr FROM GameRoom gr WHERE gr.gameArtifact.id = :artifactId ORDER BY gr.createdAt DESC")
     List<GameRoom> findByArtifactId(@Param("artifactId") UUID artifactId);
+
+    /**
+     * Lay danh sach phong game cua giao vien co phan trang, loc theo loai game va khoang thoi gian tao phong.
+     * Cac tham so filter la optional (NULL nghia la khong loc theo dieu kien do).
+     */
+    @Query("SELECT gr FROM GameRoom gr " +
+           "JOIN gr.gameArtifact ga " +
+           "WHERE ga.lecture.user.id = :teacherId " +
+           "AND (:gameType IS NULL OR ga.artifactType = :gameType) " +
+           "AND (:fromDate IS NULL OR gr.createdAt >= :fromDate) " +
+           "AND (:toDate IS NULL OR gr.createdAt <= :toDate) " +
+           "ORDER BY gr.createdAt DESC")
+    Page<GameRoom> findAllRoomsByTeacherFiltered(
+            @Param("teacherId") UUID teacherId,
+            @Param("gameType") String gameType,
+            @Param("fromDate") LocalDateTime fromDate,
+            @Param("toDate") LocalDateTime toDate,
+            Pageable pageable);
 }

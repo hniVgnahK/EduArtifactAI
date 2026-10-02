@@ -3,7 +3,10 @@ package com.fabulous.edu_minigame.service;
 import com.fabulous.edu_minigame.dto.DashboardStatsDTO;
 import com.fabulous.edu_minigame.dto.GameSessionHistoryDTO;
 import com.fabulous.edu_minigame.dto.QuestionAnalysisDTO;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -18,9 +21,15 @@ public interface AnalyticsService {
     DashboardStatsDTO getDashboardStatsByUsername(String username);
     
     /**
-     * Lấy lịch sử các phiên chơi by username
+     * Lấy lịch sử các phiên chơi by username, có phân trang và filter theo loại game / khoảng thời gian.
      */
-    List<GameSessionHistoryDTO> getSessionHistoryByUsername(String username);
+    Page<GameSessionHistoryDTO> getSessionHistoryByUsername(
+            String username, String gameType, LocalDateTime fromDate, LocalDateTime toDate, Pageable pageable);
+
+    /**
+     * Lấy dữ liệu nhẹ (không phân trang, tối đa 100 phiên gần nhất) cho biểu đồ xu hướng.
+     */
+    List<GameSessionHistoryDTO> getSessionTrendByUsername(String username);
     
     /**
      * Phân tích chi tiết từng câu hỏi của một artifact by username

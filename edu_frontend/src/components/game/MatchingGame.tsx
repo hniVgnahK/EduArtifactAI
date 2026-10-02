@@ -36,6 +36,7 @@ export default function MatchingGame({
 }: MatchingGameProps) {
   const [allPairs, setAllPairs] = useState<MatchingPair[]>([]);
   const [matchedPairs, setMatchedPairs] = useState<MatchedPair[]>([]);
+  const [answeredPairs, setAnsweredPairs] = useState<Array<{questionIndex: number, isCorrect: boolean}>>([]);
   const [gameTitle, setGameTitle] = useState('');
   const [timeLimit, setTimeLimit] = useState(60);
   const [timeLeft, setTimeLeft] = useState(60);
@@ -159,6 +160,9 @@ export default function MatchingGame({
       };
       setMatchedPairs((prev) => [...prev, newMatched]);
       setScore((prev) => prev + POINTS_CORRECT);
+      
+      // Lưu câu trả lời đúng cho Question Analysis
+      setAnsweredPairs((prev) => [...prev, { questionIndex: pair.id, isCorrect: true }]);
 
       // Clear selections after short delay
       setTimeout(() => {
@@ -175,6 +179,10 @@ export default function MatchingGame({
       // Wrong match
       setLastMatchCorrect(false);
       setErrorPairId(pair.id);
+      
+      // Lưu câu trả lời sai cho Question Analysis
+      setAnsweredPairs((prev) => [...prev, { questionIndex: pair.id, isCorrect: false }]);
+      
       setTimeout(() => {
         setSelectedTermId(null);
         setSelectedDefId(null);
@@ -183,6 +191,18 @@ export default function MatchingGame({
       }, 1000);
     }
   };
+
+  const fetchLeaderboard = useCallback(async () => {
+    setIsLoadingLeaderboard(true);
+    try {
+      const response = await apiService.getLeaderboard(roomCode);
+      setLeaderboard(response.data);
+    } catch (err) {
+      console.error('Khong the tai leaderboard:', err);
+    } finally {
+      setIsLoadingLeaderboard(false);
+    }
+  }, [roomCode]);
 
   const handleGameEnd = useCallback(async () => {
     if (isGameOver) return;
@@ -196,25 +216,18 @@ export default function MatchingGame({
       await apiService.updateScore(participantId, {
         scoreIncrease: finalScore,
         newStreak: matchedPairs.length,
+        answers: answeredPairs.map(ap => ({
+          questionIndex: ap.questionIndex,
+          selectedAnswer: null, // Matching không có concept "chọn option A/B/C/D"
+          isCorrect: ap.isCorrect
+        }))
       });
     } catch (err) {
       console.error('Khong the cap nhat diem:', err);
     }
 
     fetchLeaderboard();
-  }, [isGameOver, score, timeLeft, timeLimit, matchedPairs.length, participantId]);
-
-  const fetchLeaderboard = useCallback(async () => {
-    setIsLoadingLeaderboard(true);
-    try {
-      const response = await apiService.getLeaderboard(roomCode);
-      setLeaderboard(response.data);
-    } catch (err) {
-      console.error('Khong the tai leaderboard:', err);
-    } finally {
-      setIsLoadingLeaderboard(false);
-    }
-  }, [roomCode]);
+  }, [isGameOver, score, timeLeft, timeLimit, matchedPairs.length, participantId, answeredPairs, fetchLeaderboard]);
 
   // Get unmatched pairs (memoized to prevent creating new array reference every render)
   const unmatchedPairs = useMemo(

@@ -6,11 +6,13 @@ import com.fabulous.edu_minigame.dto.QuestionAnalysisDTO;
 import com.fabulous.edu_minigame.entity.GameArtifact;
 import com.fabulous.edu_minigame.entity.GameRoom;
 import com.fabulous.edu_minigame.entity.ParticipantScore;
+import com.fabulous.edu_minigame.entity.QuestionAnswer;
 import com.fabulous.edu_minigame.entity.User;
 import com.fabulous.edu_minigame.exception.ResourceNotFoundException;
 import com.fabulous.edu_minigame.repository.GameArtifactRepository;
 import com.fabulous.edu_minigame.repository.GameRoomRepository;
 import com.fabulous.edu_minigame.repository.ParticipantScoreRepository;
+import com.fabulous.edu_minigame.repository.QuestionAnswerRepository;
 import com.fabulous.edu_minigame.repository.UserRepository;
 import com.fabulous.edu_minigame.service.AnalyticsService;
 import com.fabulous.edu_minigame.service.ExportService;
@@ -18,9 +20,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -36,6 +41,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
     private final GameArtifactRepository artifactRepository;
     private final GameRoomRepository roomRepository;
     private final ParticipantScoreRepository participantScoreRepository;
+    private final QuestionAnswerRepository questionAnswerRepository;
     private final UserRepository userRepository;
     private final ExportService exportService;
     private final ObjectMapper objectMapper;
@@ -80,48 +86,84 @@ public class AnalyticsServiceImpl implements AnalyticsService {
                 .map(ParticipantScore::getStudentName)
                 .collect(Collectors.toSet());
 
+        // Tính điểm trung bình riêng theo từng loại game (cho biểu đồ so sánh)
+        Map<String, Double> averageScoreByGameType = allParticipants.stream()
+                .collect(Collectors.groupingBy(
+                        ps -> ps.getGameRoom().getGameArtifact().getArtifactType(),
+                        Collectors.averagingInt(ParticipantScore::getScore)
+                ));
+        averageScoreByGameType.replaceAll((type, avg) -> Math.round(avg * 100.0) / 100.0);
+
         return DashboardStatsDTO.builder()
                 .totalGamesCreated(artifacts.size())
                 .totalSessionsPlayed(rooms.size())
                 .totalStudentsParticipated(uniqueStudents.size())
                 .averageScore(Math.round(averageScore * 100.0) / 100.0)
                 .gameTypeDistribution(gameTypeDistribution)
+                .averageScoreByGameType(averageScoreByGameType)
+                .averageScore(Math.round(averageScore * 100.0) / 100.0)
+                .gameTypeDistribution(gameTypeDistribution)
+                .averageScoreByGameType(averageScoreByGameType)
                 .build();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<GameSessionHistoryDTO> getSessionHistoryByUsername(String username) {
-        log.info("[AnalyticsService] Getting session history for user: {}", username);
+    public Page<GameSessionHistoryDTO> getSessionHistoryByUsername(
+            String username, String gameType, LocalDateTime fromDate, LocalDateTime toDate, Pageable pageable) {
+        log.info("[AnalyticsService] Getting session history for user: {}, gameType={}, fromDate={}, toDate={}, page={}",
+                username, gameType, fromDate, toDate, pageable);
 
         User user = userRepository.findByEmail(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        
+
         UUID teacherId = user.getId();
+        Page<GameRoom> roomsPage = roomRepository.findAllRoomsByTeacherFiltered(
+                teacherId, gameType, fromDate, toDate, pageable);
+
+        return roomsPage.map(this::mapRoomToSessionHistoryDTO);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<GameSessionHistoryDTO> getSessionTrendByUsername(String username) {
+        log.info("[AnalyticsService] Getting session trend for user: {}", username);
+
+        User user = userRepository.findByEmail(username)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        UUID teacherId = user.getId();
+        // Lấy tối đa 100 phiên gần nhất cho biểu đồ xu hướng (nhẹ, không phân trang)
         List<GameRoom> rooms = roomRepository.findAllRoomsByTeacher(teacherId);
+        List<GameRoom> limitedRooms = rooms.size() > 100 ? rooms.subList(0, 100) : rooms;
 
-        return rooms.stream().map(room -> {
-            // Lấy participants của room
-            List<ParticipantScore> participants = participantScoreRepository.findByGameRoom(room);
-            
-            // Tính average score
-            Double avgScore = participants.stream()
-                    .mapToInt(ParticipantScore::getScore)
-                    .average()
-                    .orElse(0.0);
+        return limitedRooms.stream()
+                .map(this::mapRoomToSessionHistoryDTO)
+                .collect(Collectors.toList());
+    }
 
-            return GameSessionHistoryDTO.builder()
-                    .roomCode(room.getRoomCode())
-                    .artifactId(room.getGameArtifact().getId().toString())
-                    .artifactTitle(room.getGameArtifact().getTitle())
-                    .gameType(room.getGameArtifact().getArtifactType())
-                    .createdAt(room.getCreatedAt())
-                    .participantCount(participants.size())
-                    .averageScore(Math.round(avgScore * 100.0) / 100.0)
-                    .hasStarted(room.getStatus().name().equals("IN_PROGRESS") || room.getStatus().name().equals("FINISHED"))
-                    .hasEnded(room.getStatus().name().equals("FINISHED"))
-                    .build();
-        }).collect(Collectors.toList());
+    /**
+     * Map GameRoom entity sang GameSessionHistoryDTO, tính average score cho room đó.
+     */
+    private GameSessionHistoryDTO mapRoomToSessionHistoryDTO(GameRoom room) {
+        List<ParticipantScore> participants = participantScoreRepository.findByGameRoom(room);
+
+        Double avgScore = participants.stream()
+                .mapToInt(ParticipantScore::getScore)
+                .average()
+                .orElse(0.0);
+
+        return GameSessionHistoryDTO.builder()
+                .roomCode(room.getRoomCode())
+                .artifactId(room.getGameArtifact().getId().toString())
+                .artifactTitle(room.getGameArtifact().getTitle())
+                .gameType(room.getGameArtifact().getArtifactType())
+                .createdAt(room.getCreatedAt())
+                .participantCount(participants.size())
+                .averageScore(Math.round(avgScore * 100.0) / 100.0)
+                .hasStarted(room.getStatus().name().equals("PLAYING") || room.getStatus().name().equals("FINISHED"))
+                .hasEnded(room.getStatus().name().equals("FINISHED"))
+                .build();
     }
 
     @Override
@@ -143,45 +185,69 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             throw new ResourceNotFoundException("Artifact not found");
         }
 
-        // Parse content JSON để lấy danh sách câu hỏi
+        // Lấy tất cả câu trả lời thực tế của học sinh cho artifact này, group theo questionIndex
+        List<QuestionAnswer> allAnswers = questionAnswerRepository.findByGameArtifactId(artifactUUID);
+        Map<Integer, List<QuestionAnswer>> answersByQuestionIndex = allAnswers.stream()
+                .collect(Collectors.groupingBy(QuestionAnswer::getQuestionIndex));
+
+        // Parse content JSON để lấy danh sách câu hỏi/cặp/từ
         List<QuestionAnalysisDTO> analysis = new ArrayList<>();
         
         try {
             JsonNode contentNode = objectMapper.readTree(artifact.getContentJson());
-            JsonNode questionsNode = null;
+            JsonNode itemsNode = null;
+            String textField = "question";
 
-            // Xử lý các format khác nhau
+            // Xử lý các format khác nhau theo loại game
             if (contentNode.isArray()) {
-                questionsNode = contentNode; // Speed Quiz format cũ
+                itemsNode = contentNode; // Speed Quiz format cũ
             } else if (contentNode.has("questions")) {
-                questionsNode = contentNode.get("questions");
+                itemsNode = contentNode.get("questions"); // Speed Quiz
             } else if (contentNode.has("pairs")) {
-                // Matching game - skip for now
-                return analysis;
+                itemsNode = contentNode.get("pairs"); // Matching Pair
+                textField = "term";
             } else if (contentNode.has("clues")) {
-                // Crossword - skip for now
+                itemsNode = contentNode.get("clues"); // Crossword
+                textField = "clue";
+            }
+
+            if (itemsNode == null || !itemsNode.isArray()) {
                 return analysis;
             }
 
-            if (questionsNode == null || !questionsNode.isArray()) {
-                return analysis;
-            }
+            // Phân tích từng câu hỏi/cặp/từ dựa trên dữ liệu trả lời thực tế
+            for (int i = 0; i < itemsNode.size(); i++) {
+                JsonNode itemNode = itemsNode.get(i);
 
-            // Phân tích từng câu hỏi
-            for (int i = 0; i < questionsNode.size(); i++) {
-                JsonNode questionNode = questionsNode.get(i);
-                String questionText = questionNode.has("question") ? 
-                        questionNode.get("question").asText() : 
-                        questionNode.get("questionText").asText("");
-                
-                // TODO: Implement answer tracking logic
-                
+                // Matching/Crossword dùng "id" của item làm questionIndex, Speed Quiz dùng thứ tự i
+                int questionIndex = itemNode.has("id") ? itemNode.get("id").asInt() : i;
+
+                String questionText = resolveQuestionText(itemNode, textField);
+
+                List<QuestionAnswer> questionAnswers = answersByQuestionIndex.getOrDefault(
+                        questionIndex, Collections.emptyList());
+
+                int totalAnswers = questionAnswers.size();
+                int correctAnswers = (int) questionAnswers.stream()
+                        .filter(qa -> Boolean.TRUE.equals(qa.getIsCorrect()))
+                        .count();
+                double correctRate = totalAnswers > 0 ? (double) correctAnswers / totalAnswers : 0.0;
+
+                // answerDistribution chỉ có ý nghĩa với Speed Quiz (option A/B/C/D)
+                // Matching/Crossword không có concept "chọn option" nên để rỗng
+                Map<String, Integer> answerDistribution = questionAnswers.stream()
+                        .filter(qa -> qa.getSelectedAnswer() != null)
+                        .collect(Collectors.groupingBy(
+                                qa -> String.valueOf(qa.getSelectedAnswer()),
+                                Collectors.collectingAndThen(Collectors.counting(), Long::intValue)
+                        ));
+
                 analysis.add(QuestionAnalysisDTO.builder()
-                        .questionIndex(i)
+                        .questionIndex(questionIndex)
                         .questionText(questionText)
-                        .correctRate(0.0)
-                        .totalAnswers(0)
-                        .answerDistribution(new HashMap<>())
+                        .correctRate(Math.round(correctRate * 10000.0) / 10000.0)
+                        .totalAnswers(totalAnswers)
+                        .answerDistribution(answerDistribution)
                         .build());
             }
 
@@ -190,6 +256,19 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         }
 
         return analysis;
+    }
+
+    /**
+     * Lấy nội dung text hiển thị cho câu hỏi/cặp/từ, ưu tiên field chính, fallback sang các field phổ biến khác.
+     */
+    private String resolveQuestionText(JsonNode itemNode, String primaryField) {
+        if (itemNode.has(primaryField)) {
+            return itemNode.get(primaryField).asText("");
+        }
+        if (itemNode.has("questionText")) {
+            return itemNode.get("questionText").asText("");
+        }
+        return "";
     }
 
     @Override

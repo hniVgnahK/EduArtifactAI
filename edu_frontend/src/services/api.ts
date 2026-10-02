@@ -16,6 +16,8 @@ import type {
   DashboardStats,
   GameSessionHistory,
   QuestionAnalysis,
+  PagedResponse,
+  SessionHistoryFilter,
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
@@ -196,8 +198,22 @@ class ApiService {
     return response.data;
   }
 
-  async getSessionHistory(): Promise<ApiResponse<GameSessionHistory[]>> {
-    const response = await this.client.get<ApiResponse<GameSessionHistory[]>>('/analytics/sessions');
+  async getSessionHistory(filter?: SessionHistoryFilter): Promise<ApiResponse<PagedResponse<GameSessionHistory>>> {
+    const params = new URLSearchParams();
+    if (filter?.page !== undefined) params.append('page', filter.page.toString());
+    if (filter?.size !== undefined) params.append('size', filter.size.toString());
+    if (filter?.gameType) params.append('gameType', filter.gameType);
+    if (filter?.fromDate) params.append('fromDate', filter.fromDate);
+    if (filter?.toDate) params.append('toDate', filter.toDate);
+
+    const response = await this.client.get<ApiResponse<PagedResponse<GameSessionHistory>>>(
+      `/analytics/sessions?${params.toString()}`
+    );
+    return response.data;
+  }
+
+  async getSessionTrend(): Promise<ApiResponse<GameSessionHistory[]>> {
+    const response = await this.client.get<ApiResponse<GameSessionHistory[]>>('/analytics/sessions/trend');
     return response.data;
   }
 

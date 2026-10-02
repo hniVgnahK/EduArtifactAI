@@ -211,14 +211,23 @@ export default function CrosswordGame({
     // Tính thời gian đã sử dụng
     const spentTime = crosswordData.time_limit_seconds - timeLeft;
 
-    // Tính điểm - So sánh case-insensitive
+    // Tính điểm - So sánh case-insensitive và build answers[] cho Question Analysis
     let wordsCorrectTotal = 0;
+    const answers: Array<{questionIndex: number, isCorrect: boolean}> = [];
+    
     crosswordData.clues.forEach(clue => {
       const userAnswer = (userAnswers[clue.id] || '').trim().toUpperCase();
       const correctAnswer = clue.answer.toUpperCase();
-      if (userAnswer === correctAnswer) {
+      const isCorrect = userAnswer === correctAnswer;
+      
+      if (isCorrect) {
         wordsCorrectTotal += 1;
       }
+      
+      answers.push({
+        questionIndex: clue.id,
+        isCorrect
+      });
     });
 
     const finalScore = wordsCorrectTotal * POINTS_PER_WORD;
@@ -231,6 +240,11 @@ export default function CrosswordGame({
         scoreIncrease: finalScore,
         newStreak: 0,
         timeSpent: spentTime,
+        answers: answers.map(a => ({
+          questionIndex: a.questionIndex,
+          selectedAnswer: null, // Crossword không có concept "chọn option A/B/C/D"
+          isCorrect: a.isCorrect
+        }))
       });
     } catch (err) {
       console.error('Error submitting score:', err);
