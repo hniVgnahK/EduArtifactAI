@@ -19,9 +19,13 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-lavender font-jakarta">
       <header className="fixed top-0 z-50 w-full border-b border-surface-container bg-surface-container-lowest/90 backdrop-blur-xl shadow-sm">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-unit-lg">
-          <div className="flex flex-col leading-tight">
-            <span className="font-rubik text-xl font-bold tracking-tight text-primary">EduArtifact</span>
-            <span className="font-rubik text-xs font-extrabold uppercase tracking-wider text-on-surface-variant">Tạo minigame học tập</span>
+          <div className="inline-flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-primary-600 flex items-center justify-center shadow-lg">
+              <svg className="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" />
+              </svg>
+            </div>
+            <span className="text-3xl font-bold text-gray-900">EduArtifact</span>
           </div>
           <div className="flex items-center gap-unit-md">
             <span className="hidden font-jakarta text-body-sm text-on-surface-variant sm:inline">{user?.username}</span>
@@ -41,7 +45,7 @@ export default function DashboardPage() {
 
         <div className="mx-auto max-w-7xl px-unit-lg py-unit-xl">
           <section className="mb-unit-xl text-center">
-            <h1 className="font-rubik text-headline-xl-mobile tracking-tight text-primary lg:text-headline-xl">
+            <h1 className="text-headline-xl-mobile tracking-tight text-primary lg:text-headline-xl">
               Tạo minigame từ bài giảng của bạn
             </h1>
             <p className="mx-auto mt-unit-md max-w-2xl font-jakarta text-body-lg leading-relaxed text-on-surface-variant">
@@ -56,17 +60,17 @@ export default function DashboardPage() {
           <section className="mx-auto grid max-w-5xl gap-unit-lg md:grid-cols-3">
             <button
               onClick={() => navigate('/artifacts')}
-              className="rounded-2xl bg-surface-container-lowest p-unit-lg text-left shadow-md transition hover:-translate-y-1 hover:bg-surface-container-low hover:shadow-lg border-2 border-transparent hover:border-primary/30"
+              className="rounded-2xl bg-primary-600 p-unit-lg text-left shadow-md transition hover:-translate-y-1 hover:bg-primary-700 hover:shadow-lg"
             >
-              <h2 className="font-rubik text-headline-sm text-on-surface">Bài giảng của tôi</h2>
-              <p className="mt-unit-2xs font-jakarta text-body-sm text-on-surface-variant">Quản lý và chỉnh sửa các game đã tạo.</p>
+              <h2 className="font-rubik text-headline-sm text-white">Bài giảng của tôi</h2>
+              <p className="mt-unit-2xs font-jakarta text-body-sm text-white">Quản lý và chỉnh sửa các game đã tạo.</p>
             </button>
             <button
               onClick={() => navigate('/analytics')}
-              className="rounded-2xl bg-surface-container-lowest p-unit-lg text-left shadow-md transition hover:-translate-y-1 hover:bg-surface-container-low hover:shadow-lg border-2 border-transparent hover:border-primary/30"
+              className="rounded-2xl bg-primary-600 p-unit-lg text-left shadow-md transition hover:-translate-y-1 hover:bg-primary-700 hover:shadow-lg"
             >
-              <h2 className="font-rubik text-headline-sm text-on-surface">Thống kê và báo cáo</h2>
-              <p className="mt-unit-2xs font-jakarta text-body-sm text-on-surface-variant">Xem hiệu quả học tập của lớp.</p>
+              <h2 className="font-rubik text-headline-sm text-white">Thống kê và báo cáo</h2>
+              <p className="mt-unit-2xs font-jakarta text-body-sm text-white">Xem hiệu quả học tập của lớp.</p>
             </button>
             <form onSubmit={handleJoinRoom} className="rounded-2xl bg-surface-container-lowest p-unit-lg shadow-md border-2 border-transparent hover:border-primary/30 transition-all">
               <h2 className="font-rubik text-headline-sm text-on-surface">Vào phòng chơi</h2>

@@ -555,35 +555,42 @@ export default function AnalyticsPage() {
               </p>
             ) : (
               <div className="space-y-4">
-                {questionAnalysis.map((q) => (
-                  <div
-                    key={q.questionIndex}
-                    className={`border rounded-lg p-4 ${
-                      q.correctRate < 50 ? 'border-red-300 bg-red-50' : 'border-gray-200'
-                    }`}
-                  >
-                    <div className="flex justify-between items-start mb-2">
-                      <p className="font-medium text-gray-900">
-                        Question {q.questionIndex + 1}: {q.questionText}
-                      </p>
-                      <span className={`px-3 py-1 rounded text-sm font-medium ${
-                        q.correctRate >= 80
-                          ? 'bg-green-100 text-green-800'
-                          : q.correctRate >= 50
-                          ? 'bg-yellow-100 text-yellow-800'
-                          : 'bg-red-100 text-red-800'
-                      }`}>
-                        {(q.correctRate * 100).toFixed(1)}% correct
-                      </span>
+                {questionAnalysis.map((q) => {
+                  const correctPercent = q.correctRate * 100;
+                  const bgColor = correctPercent >= 70 
+                    ? 'bg-green-50 border-green-300' 
+                    : correctPercent >= 41 
+                    ? 'bg-yellow-50 border-yellow-300' 
+                    : 'bg-red-50 border-red-300';
+                  
+                  return (
+                    <div
+                      key={q.questionIndex}
+                      className={`border rounded-lg p-4 ${bgColor}`}
+                    >
+                      <div className="flex justify-between items-start mb-2">
+                        <p className="font-medium text-gray-900">
+                          Question {q.questionIndex + 1}: {q.questionText}
+                        </p>
+                        <span className={`px-3 py-1 rounded text-sm font-medium ${
+                          correctPercent >= 70
+                            ? 'bg-green-100 text-green-800'
+                            : correctPercent >= 41
+                            ? 'bg-yellow-100 text-yellow-800'
+                            : 'bg-red-100 text-red-800'
+                        }`}>
+                          {correctPercent.toFixed(1)}% correct
+                        </span>
+                      </div>
+                      <p className="text-sm text-gray-600">Total answers: {q.totalAnswers}</p>
+                      {correctPercent <= 40 && (
+                        <p className="text-sm text-red-600 mt-2">
+                          ⚠️ This question has a low correct rate. Consider reviewing the content or rephrasing the question.
+                        </p>
+                      )}
                     </div>
-                    <p className="text-sm text-gray-600">Total answers: {q.totalAnswers}</p>
-                    {q.correctRate < 0.5 && (
-                      <p className="text-sm text-red-600 mt-2">
-                        ⚠️ This question has a low correct rate. Consider reviewing the content or rephrasing the question.
-                      </p>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
