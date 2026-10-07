@@ -244,3 +244,27 @@ export interface QuestionAnalysis {
   totalAnswers: number;
   answerDistribution: Record<string, number>;
 }
+
+// User Profile Types
+export interface UserProfile {
+  userId: string;
+  username: string;
+  email: string;
+  role: string;
+}
+
+export interface UpdateProfileRequest {
+  username: string;
+  email: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface UserPreferences {
+  defaultDifficulty: 'easy' | 'medium' | 'hard';
+  defaultNumQuestions: number;
+  defaultLanguage: 'vi' | 'en';
+}

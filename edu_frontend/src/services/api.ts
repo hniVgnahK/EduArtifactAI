@@ -18,6 +18,10 @@ import type {
   QuestionAnalysis,
   PagedResponse,
   SessionHistoryFilter,
+  UserProfile,
+  UpdateProfileRequest,
+  ChangePasswordRequest,
+  UserPreferences,
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
@@ -243,6 +247,39 @@ class ApiService {
       responseType: 'blob',
     });
     return response.data;
+  }
+
+  // ============ User Profile APIs ============
+  async getUserProfile(): Promise<ApiResponse<UserProfile>> {
+    const response = await this.client.get<ApiResponse<UserProfile>>('/users/profile');
+    return response.data;
+  }
+
+  async updateProfile(request: UpdateProfileRequest): Promise<ApiResponse<UserProfile>> {
+    const response = await this.client.put<ApiResponse<UserProfile>>('/users/profile', request);
+    return response.data;
+  }
+
+  async changePassword(request: ChangePasswordRequest): Promise<ApiResponse<void>> {
+    const response = await this.client.post<ApiResponse<void>>('/users/change-password', request);
+    return response.data;
+  }
+
+  async getUserPreferences(): Promise<ApiResponse<UserPreferences>> {
+    const response = await this.client.get<ApiResponse<UserPreferences>>('/users/preferences');
+    return response.data;
+  }
+
+  async updateUserPreferences(preferences: UserPreferences): Promise<ApiResponse<UserPreferences>> {
+    const response = await this.client.put<ApiResponse<UserPreferences>>('/users/preferences', preferences);
+    return response.data;
+  }
+
+  async getRecentArtifacts(limit: number = 10): Promise<ApiResponse<GameArtifactList[]>> {
+    const response = await this.client.get<ApiResponse<GameArtifactList[]>>('/artifacts');
+    // Limit on frontend side (backend returns all artifacts)
+    const limitedData = response.data.data.slice(0, limit);
+    return { ...response.data, data: limitedData };
   }
 }
 

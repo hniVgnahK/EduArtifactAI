@@ -8,6 +8,7 @@ import ArtifactListPage from './pages/dashboard/ArtifactListPage';
 import CreateArtifactPage from './pages/dashboard/CreateArtifactPage';
 import ArtifactEditorPage from './pages/dashboard/ArtifactEditorPage';
 import AnalyticsPage from './pages/dashboard/AnalyticsPage';
+import ProfilePage from './pages/dashboard/ProfilePage';
 import GameLobbyPage from './pages/game/GameLobbyPage';
 import GamePlayPage from './pages/game/GamePlayPage';
 import JoinGamePage from './pages/game/JoinGamePage';
@@ -78,6 +79,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <AnalyticsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute>
+            <ProfilePage />
           </ProtectedRoute>
         }
       />
