@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import DashboardTopBar from '../../components/layout/DashboardTopBar';
 import PersonalInfoSection from '../../components/profile/PersonalInfoSection';
 import ChangePasswordSection from '../../components/profile/ChangePasswordSection';
 import StatsSection from '../../components/profile/StatsSection';
@@ -22,40 +23,33 @@ export default function ProfilePage() {
     { id: 'history' as TabType, label: 'Lịch sử hoạt động', icon: '📜' },
   ];
 
+  const rightContent = (
+    <>
+      <span className="hidden font-jakarta text-body-sm text-on-surface-variant sm:inline">{user?.username}</span>
+      <button
+        onClick={logout}
+        className="rounded-xl bg-surface-container px-unit-md py-unit-xs font-rubik text-label-md text-on-surface transition hover:bg-surface-container-high"
+      >
+        Đăng xuất
+      </button>
+    </>
+  );
+
+  const gearIcon = (
+    <svg className="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+  );
+
   return (
     <div className="min-h-screen bg-lavender font-jakarta">
-      <header className="fixed top-0 z-50 w-full border-b border-surface-container bg-surface-container-lowest/90 backdrop-blur-xl shadow-sm">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-unit-lg">
-          <div className="flex items-center gap-unit-md">
-            <button
-              onClick={() => navigate('/dashboard')}
-              className="rounded-xl bg-surface-container px-unit-sm py-unit-sm transition hover:bg-surface-container-high"
-              title="Quay lại Dashboard"
-            >
-              <svg className="w-6 h-6 text-on-surface" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-              </svg>
-            </button>
-            <div className="inline-flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-primary-600 flex items-center justify-center shadow-lg">
-                <svg className="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z" />
-                </svg>
-              </div>
-              <span className="text-3xl font-bold text-gray-900">Tài khoản</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-unit-md">
-            <span className="hidden font-jakarta text-body-sm text-on-surface-variant sm:inline">{user?.username}</span>
-            <button
-              onClick={logout}
-              className="rounded-xl bg-surface-container px-unit-md py-unit-xs font-rubik text-label-md text-on-surface transition hover:bg-surface-container-high"
-            >
-              Đăng xuất
-            </button>
-          </div>
-        </div>
-      </header>
+      <DashboardTopBar
+        title="Tài khoản"
+        icon={gearIcon}
+        onBackClick={() => navigate('/dashboard')}
+        rightContent={rightContent}
+      />
 
       <main className="pb-unit-3xl pt-20">
         <div className="pointer-events-none fixed -top-24 left-1/4 -z-10 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
