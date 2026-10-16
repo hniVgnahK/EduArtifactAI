@@ -23,8 +23,18 @@ import type {
   ChangePasswordRequest,
   UserPreferences,
 } from '../types';
+import { getLogoutCallback } from '../context/AuthContext';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+
+// Global toast callback - will be set by ToastContext
+let showToastCallback: ((message: string, type?: 'success' | 'error' | 'info' | 'warning') => void) | null = null;
+
+export function setToastCallback(
+  callback: (message: string, type?: 'success' | 'error' | 'info' | 'warning') => void
+) {
+  showToastCallback = callback;
+}
 
 class ApiService {
   private client: AxiosInstance;
@@ -55,6 +65,24 @@ class ApiService {
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError<ApiResponse<unknown>>) => {
+        // Handle 401 Unauthorized - token expired or invalid
+        if (error.response?.status === 401) {
+          // Call logout to clear auth state and local storage
+          const logoutFn = getLogoutCallback();
+          if (logoutFn) {
+            logoutFn();
+          }
+
+          // Show toast notification
+          if (showToastCallback) {
+            showToastCallback('Phiên đăng nhập hết hạn, vui lòng đăng nhập lại', 'error');
+          }
+
+          // Redirect to login page
+          // Use direct window navigation since we can't use useNavigate hook here
+          window.location.href = '/login';
+        }
+
         const message = error.response?.data?.message || error.message || 'An error occurred';
         console.error('API Error:', message);
         return Promise.reject(new Error(message));
