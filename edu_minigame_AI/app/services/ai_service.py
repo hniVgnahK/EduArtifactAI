@@ -15,6 +15,8 @@ from app.schemas.ai_schemas import (
     CrosswordPreviewData,
     CrosswordRegenerateRequest,
     CrosswordRebuildRequest,
+    SpeedQuizRegenerateRequest,
+    MatchingPairRegenerateRequest,
 )
 from app.services.crossword_algorithm import generate_crossword_grid, generate_crossword_grid_strict
 
@@ -447,3 +449,156 @@ async def regenerate_crossword_preview(
     except Exception as exc:
         logger.exception("Loi regenerate Crossword entry: %s", exc)
         raise ValueError(f"Khong the regenerate Crossword: {exc}") from exc
+
+
+async def regenerate_speedquiz_question(
+    text: str,
+    request: SpeedQuizRegenerateRequest,
+) -> AIQuestion:
+    """
+    Regenerate 1 cau hoi Speed Quiz.
+    
+    Tao lai 1 cau hoi moi khong trung voi cac cau hoi hien co.
+    Tra ve: AIQuestion object
+    """
+    existing_questions_text = "\n".join(
+        [f"- {q.question}" for q in request.existing_questions]
+    )
+    
+    prompt = f"""
+    Ban la mot chuyen gia thiet ke chuong trinh giang day va tao tro choi giao duc xuat sac.
+    Tu noi dung bai giang, hay tao CHINH XAC mot cau hoi trac nghiem moi cho tro choi Speed Quiz.
+
+    YEU CAU:
+    - Muc do kho: {request.difficulty}.
+    - Ngon ngu: {request.language}.
+    - Trong tam bo sung: {request.question_context or 'Noi dung cot loi cua bai giang'}.
+    - Cau hoi KHONG duoc trung lap voi cac cau hoi hien co duoi day:
+    {existing_questions_text}
+    - Cau hoi phai co chinh xac 4 lua chon.
+    - Dap an phai la dung va ro rang.
+    - Thoi gian doc va suy nghi: Toi da 15 giay (do dai cau + cac lua chon phai vua phai).
+
+    YEU CAU OUTPUT:
+    - Chi tra ve JSON: {{"question": "Noi dung cau hoi?", "options": ["Lua chon 1", "Lua chon 2", "Lua chon 3", "Lua chon 4"], "answer_index": 0}}.
+    - answer_index la chi so cua dap an dung (0-3).
+    - Khong them bat ky van ban giai thich nao khac.
+
+    NOI DUNG BAI GIANG:
+    {text}
+    """
+    
+    logger.info(
+        "Bat dau regenerate Speed Quiz question - index=%d, existing=%d",
+        request.question_index,
+        len(request.existing_questions),
+    )
+    
+    try:
+        response = await _get_client().aio.models.generate_content(
+            model="gemini-3.6-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.7,
+            ),
+        )
+        
+        raw_text = response.text
+        logger.debug("Raw AI response for Speed Quiz regenerate (first 200 chars): %s", raw_text[:200])
+        
+        # Lam sach chuoi: Cat bo cac the markdown neu AI lo them vao
+        match = re.search(r"```(?:json)?(.*?)```", raw_text, re.DOTALL)
+        if match:
+            raw_text = match.group(1).strip()
+        
+        regenerated_dict = json.loads(raw_text.strip())
+        regenerated_question = AIQuestion(**regenerated_dict)
+        
+        logger.info("Speed Quiz question regenerated successfully: %s", regenerated_question.question[:50])
+        return regenerated_question
+        
+    except Exception as exc:
+        logger.exception("Loi regenerate Speed Quiz question: %s", exc)
+        raise ValueError(f"Khong the regenerate Speed Quiz question: {exc}") from exc
+
+
+async def regenerate_matching_pair(
+    text: str,
+    request: MatchingPairRegenerateRequest,
+) -> MatchingPair:
+    """
+    Regenerate 1 cap tu Matching Pair.
+    
+    Tao lai 1 cap term-definition moi khong trung voi cac cap hien co.
+    Tra ve: MatchingPair object
+    """
+    existing_terms = [p.term.lower() for p in request.existing_pairs]
+    existing_definitions = [p.definition.lower() for p in request.existing_pairs]
+    
+    prompt = f"""
+    Ban la mot chuyen gia thiet ke chuong trinh giang day va tao tro choi giao duc xuat sac.
+    Tu noi dung bai giang, hay tao CHINH XAC mot cap ghep (term - definition) moi cho tro choi Matching Pair.
+
+    YEU CAU:
+    - Muc do kho: {request.difficulty}.
+    - Ngon ngu: {request.language}.
+    - Trong tam bo sung: {request.question_context or 'Noi dung cot loi cua bai giang'}.
+    - Thuat ngu KHONG duoc trung lap voi cac thuat ngu hien co:
+      {', '.join(existing_terms[:5])}
+    - Dinh nghia KHONG duoc trung lap va PHAI KHAC biet voi cac dinh nghia hien co.
+    - Dinh nghia PHAI chi tiet, day du, giai thich ro rang y nghia cua thuat ngu.
+    - Cap ghep phai la duy nhat va khong co moi quan he voi cac cap khac.
+
+    YEU CAU OUTPUT:
+    - Chi tra ve JSON: {{"id": 1, "term": "Thuật ngữ mới", "definition": "Định nghĩa đầy đủ của thuật ngữ"}}.
+    - id la 1 (chi la so hieu tam thoi, Java backend se cap nhat lai).
+    - Khong them bat ky van ban giai thich nao khac.
+
+    NOI DUNG BAI GIANG:
+    {text}
+    """
+    
+    logger.info(
+        "Bat dau regenerate Matching Pair - index=%d, existing=%d",
+        request.pair_index,
+        len(request.existing_pairs),
+    )
+    
+    try:
+        response = await _get_client().aio.models.generate_content(
+            model="gemini-3.6-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.7,
+            ),
+        )
+        
+        raw_text = response.text
+        logger.debug("Raw AI response for Matching Pair regenerate (first 200 chars): %s", raw_text[:200])
+        
+        # Lam sach chuoi: Cat bo cac the markdown neu AI lo them vao
+        match = re.search(r"```(?:json)?(.*?)```", raw_text, re.DOTALL)
+        if match:
+            raw_text = match.group(1).strip()
+        
+        regenerated_dict = json.loads(raw_text.strip())
+        
+        # Validate term va definition khong trung
+        new_term = regenerated_dict.get("term", "").lower()
+        new_definition = regenerated_dict.get("definition", "").lower()
+        
+        if new_term in existing_terms:
+            raise ValueError(f"AI tra ve thuat ngu '{new_term}' trung voi ban nhap hien tai")
+        if new_definition in existing_definitions:
+            raise ValueError(f"AI tra ve dinh nghia trung voi ban nhap hien tai")
+        
+        regenerated_pair = MatchingPair(**regenerated_dict)
+        
+        logger.info("Matching Pair regenerated successfully: term=%s", regenerated_pair.term)
+        return regenerated_pair
+        
+    except Exception as exc:
+        logger.exception("Loi regenerate Matching Pair: %s", exc)
+        raise ValueError(f"Khong the regenerate Matching Pair: {exc}") from exc

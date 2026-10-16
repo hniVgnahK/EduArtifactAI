@@ -1,6 +1,7 @@
+import json
 import logging
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Any, List
 
 from fastapi import APIRouter, UploadFile, File, HTTPException, Form
 from pydantic import ValidationError
@@ -10,6 +11,10 @@ from app.schemas.ai_schemas import (
     CrosswordPreviewResponse,
     CrosswordRegenerateRequest,
     CrosswordRebuildRequest,
+    SpeedQuizRegenerateRequest,
+    MatchingPairRegenerateRequest,
+    AIQuestion,
+    MatchingPair,
 )
 from app.services.ai_service import (
     generate_minigame_from_text,
@@ -17,6 +22,8 @@ from app.services.ai_service import (
     generate_crossword_from_text,
     rebuild_crossword_preview,
     regenerate_crossword_preview,
+    regenerate_speedquiz_question,
+    regenerate_matching_pair,
 )
 from app.services.document_service import extract_text_from_file
 
@@ -24,6 +31,25 @@ logger = logging.getLogger(__name__)
 
 # Khoi tao bo dieu huong API
 router = APIRouter(prefix="/api/ai", tags=["AI Generation"])
+
+
+def _parse_existing_items(raw_json: str, wrapper_key: str) -> List[Any]:
+    """
+    Parse contentJson cua artifact thanh danh sach phan tu.
+
+    Java gui nguyen contentJson nen chap nhan ca 2 dang: mang tho `[...]`
+    hoac object boc ngoai `{"<wrapper_key>": [...]}`.
+    """
+    try:
+        parsed: Any = json.loads(raw_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"JSON danh sach hien co khong hop le: {str(exc)}") from exc
+
+    if isinstance(parsed, list):
+        return parsed
+    if isinstance(parsed, dict) and isinstance(parsed.get(wrapper_key), list):
+        return parsed[wrapper_key]
+    raise ValueError(f"JSON danh sach hien co phai la mang hoac object co key '{wrapper_key}'")
 
 
 @router.post("/generate", response_model=AIMinigameResponse)
@@ -218,3 +244,101 @@ async def regenerate_crossword_artifact(
     except Exception as exc:
         logger.exception("Loi khi regenerate Crossword: %s", exc)
         raise HTTPException(status_code=500, detail="Khong the regenerate Crossword") from exc
+
+
+@router.post("/speedquiz/regenerate", response_model=AIQuestion)
+async def regenerate_speedquiz_question_endpoint(
+    file: Annotated[UploadFile, File()],
+    question_index: Annotated[int, Form()],
+    existing_questions_json: Annotated[str, Form()],
+    question_context: Annotated[str, Form()] = "",
+    difficulty: Annotated[str, Form()] = "Trung binh",
+    language: Annotated[str, Form()] = "Tieng Viet",
+) -> AIQuestion:
+    """
+    Regenerate 1 cau hoi Speed Quiz tu Lecture.
+    
+    Form params:
+    - file: PDF/PPTX bai giang
+    - question_index: Vi tri cau hoi can regenerate
+    - existing_questions_json: JSON string danh sach cac cau hoi hien co
+    - question_context: Context them tu giao vien (optional)
+    - difficulty: Muc do (default: "Trung binh")
+    - language: Ngon ngu (default: "Tieng Viet")
+    
+    Response: AIQuestion object (truc tiep, khong wrap)
+    """
+    logger.info("Nhan yeu cau regenerate Speed Quiz - filename=%s, index=%d", file.filename, question_index)
+    try:
+        text_content = await extract_text_from_file(file)
+        
+        if not text_content or text_content.isspace():
+            raise ValueError("Khong the trich xuat noi dung Lecture")
+        
+        # Xay dung request object
+        request = SpeedQuizRegenerateRequest(
+            question_index=question_index,
+            existing_questions=_parse_existing_items(existing_questions_json, "questions"),
+            question_context=question_context if question_context.strip() else None,
+            difficulty=difficulty,
+            language=language,
+        )
+        
+        question = await regenerate_speedquiz_question(text_content, request)
+        return question
+        
+    except (ValidationError, ValueError) as exc:
+        logger.warning("Regenerate Speed Quiz khong hop le: %s", exc)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Loi khi regenerate Speed Quiz: %s", exc)
+        raise HTTPException(status_code=500, detail="Khong the regenerate Speed Quiz question") from exc
+
+
+@router.post("/matching/regenerate", response_model=MatchingPair)
+async def regenerate_matching_pair_endpoint(
+    file: Annotated[UploadFile, File()],
+    pair_index: Annotated[int, Form()],
+    existing_pairs_json: Annotated[str, Form()],
+    question_context: Annotated[str, Form()] = "",
+    difficulty: Annotated[str, Form()] = "Trung binh",
+    language: Annotated[str, Form()] = "Tieng Viet",
+) -> MatchingPair:
+    """
+    Regenerate 1 cap tu Matching Pair tu Lecture.
+    
+    Form params:
+    - file: PDF/PPTX bai giang
+    - pair_index: Vi tri cap tu can regenerate
+    - existing_pairs_json: JSON string danh sach cac cap hien co
+    - question_context: Context them tu giao vien (optional)
+    - difficulty: Muc do (default: "Trung binh")
+    - language: Ngon ngu (default: "Tieng Viet")
+    
+    Response: MatchingPair object (truc tiep, khong wrap)
+    """
+    logger.info("Nhan yeu cau regenerate Matching Pair - filename=%s, index=%d", file.filename, pair_index)
+    try:
+        text_content = await extract_text_from_file(file)
+        
+        if not text_content or text_content.isspace():
+            raise ValueError("Khong the trich xuat noi dung Lecture")
+        
+        # Xay dung request object
+        request = MatchingPairRegenerateRequest(
+            pair_index=pair_index,
+            existing_pairs=_parse_existing_items(existing_pairs_json, "pairs"),
+            question_context=question_context if question_context.strip() else None,
+            difficulty=difficulty,
+            language=language,
+        )
+        
+        pair = await regenerate_matching_pair(text_content, request)
+        return pair
+        
+    except (ValidationError, ValueError) as exc:
+        logger.warning("Regenerate Matching Pair khong hop le: %s", exc)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Loi khi regenerate Matching Pair: %s", exc)
+        raise HTTPException(status_code=500, detail="Khong the regenerate Matching Pair") from exc

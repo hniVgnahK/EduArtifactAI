@@ -285,3 +285,47 @@ class AICrosswordResponse(BaseModel):
             raise ValueError(f"contentJson khong phai JSON hop le: {e}")
         except Exception as e:
             raise ValueError(f"Loi validate contentJson: {e}")
+
+
+class SpeedQuizRegenerateRequest(BaseModel):
+    """Request regenerate 1 cau hoi Speed Quiz."""
+    question_index: int = Field(..., ge=0, description="Vi tri cau hoi can regenerate")
+    existing_questions: List[AIQuestion] = Field(..., min_length=1, description="Danh sach cau hoi hien co")
+    question_context: Optional[str] = Field(default=None, description="Context bo sung tu giao vien")
+    difficulty: str = Field(default="Trung binh", description="Muc do kho")
+    language: str = Field(default="Tieng Viet", description="Ngon ngu")
+
+    def model_post_init(self, __context: object) -> None:
+        """Validate question_index nam trong pham vi existing_questions."""
+        if self.question_index >= len(self.existing_questions):
+            raise ValueError(f"question_index {self.question_index} vuot qua so cau hien co ({len(self.existing_questions)})")
+
+    @field_validator("difficulty")
+    @classmethod
+    def validate_difficulty(cls, v: str) -> str:
+        allowed = {"De", "Trung binh", "Kho", "Rat kho"}
+        if v not in allowed:
+            logger.warning("Difficulty '%s' khong nam trong danh sach, chap nhan van.", v)
+        return v
+
+
+class MatchingPairRegenerateRequest(BaseModel):
+    """Request regenerate 1 cap tu Matching Pair."""
+    pair_index: int = Field(..., ge=0, description="Vi tri cap can regenerate")
+    existing_pairs: List[MatchingPair] = Field(..., min_length=1, description="Danh sach cap hien co")
+    question_context: Optional[str] = Field(default=None, description="Context bo sung tu giao vien")
+    difficulty: str = Field(default="Trung binh", description="Muc do kho")
+    language: str = Field(default="Tieng Viet", description="Ngon ngu")
+
+    def model_post_init(self, __context: object) -> None:
+        """Validate pair_index nam trong pham vi existing_pairs."""
+        if self.pair_index >= len(self.existing_pairs):
+            raise ValueError(f"pair_index {self.pair_index} vuot qua so cap hien co ({len(self.existing_pairs)})")
+
+    @field_validator("difficulty")
+    @classmethod
+    def validate_difficulty(cls, v: str) -> str:
+        allowed = {"De", "Trung binh", "Kho", "Rat kho"}
+        if v not in allowed:
+            logger.warning("Difficulty '%s' khong nam trong danh sach, chap nhan van.", v)
+        return v

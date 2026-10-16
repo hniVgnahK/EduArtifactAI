@@ -76,6 +76,12 @@ public class GameArtifactServiceImpl implements GameArtifactService {
     @Value("${python.api.crossword-regenerate-url}")
     private String pythonCrosswordRegenerateUrl;
 
+    @Value("${python.api.speedquiz-regenerate-url}")
+    private String pythonSpeedquizRegenerateUrl;
+
+    @Value("${python.api.matching-regenerate-url}")
+    private String pythonMatchingRegenerateUrl;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public GameArtifact generateGameFromLecture(
@@ -284,15 +290,27 @@ public class GameArtifactServiceImpl implements GameArtifactService {
         }
 
         try {
-            AiGameResponse newQuestionResponse = callPythonAiServiceForRegenerate(
-                    artifact.getLecture().getFilePath(),
-                    artifact.getLecture().getTitle(),
-                    1,
-                    15,
-                    request.getDifficulty() != null ? request.getDifficulty() : "Trung binh",
-                    request.getLanguage() != null ? request.getLanguage() : "Tieng Viet",
-                    request.getQuestionContext() != null ? request.getQuestionContext() : ""
-            );
+            String newQuestionJson;
+            
+            // Goi endpoint regenerate tuong ung theo artifactType
+            if ("SPEED_QUIZ".equals(artifact.getArtifactType())) {
+                newQuestionJson = callPythonSpeedQuizRegenerate(
+                        artifact.getLecture().getFilePath(),
+                        questionIndex,
+                        artifact.getContentJson(),
+                        request
+                );
+            } else if ("MATCHING_PAIR".equals(artifact.getArtifactType())) {
+                newQuestionJson = callPythonMatchingPairRegenerate(
+                        artifact.getLecture().getFilePath(),
+                        questionIndex,
+                        artifact.getContentJson(),
+                        request
+                );
+            } else {
+                // Default fallback (khong nen xay ra)
+                throw new RuntimeException("Unknown artifact type: " + artifact.getArtifactType());
+            }
 
             com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
             com.fasterxml.jackson.databind.JsonNode contentNode = mapper.readTree(artifact.getContentJson());
@@ -300,8 +318,17 @@ public class GameArtifactServiceImpl implements GameArtifactService {
             log.debug("[DEBUG] contentNode.isArray(): {}", contentNode.isArray());
             log.debug("[DEBUG] artifactType: {}", artifact.getArtifactType());
 
-            com.fasterxml.jackson.databind.JsonNode newQuestionNode = mapper.readTree(newQuestionResponse.getContentJson());
-            log.debug("[DEBUG] AI response contentJson: {}", newQuestionResponse.getContentJson());
+            // Python tra truc tiep 1 object (AIQuestion hoac MatchingPair), khong boc AiGameResponse
+            com.fasterxml.jackson.databind.JsonNode newQuestionNode = mapper.readTree(newQuestionJson);
+            log.debug("[DEBUG] AI response regenerate: {}", newQuestionJson);
+            log.info("[DEBUG] newQuestionNode isArray={}, isObject={}", 
+                newQuestionNode.isArray(), 
+                newQuestionNode.isObject());
+            if (newQuestionNode.isObject()) {
+                java.util.List<String> fields = new java.util.ArrayList<>();
+                newQuestionNode.fieldNames().forEachRemaining(fields::add);
+                log.info("[DEBUG] newQuestionNode fields: {}", fields);
+            }
             log.debug("[DEBUG] newQuestionNode.isArray(): {}", newQuestionNode.isArray());
 
             if ("SPEED_QUIZ".equals(artifact.getArtifactType())) {
@@ -328,7 +355,7 @@ public class GameArtifactServiceImpl implements GameArtifactService {
                         log.debug("[DEBUG] Lay tu newQuestionNode.questions[0]");
                     } else {
                         newQ = newQuestionNode;
-                        log.debug("[DEBUG] Lay newQuestionNode truc tiep");
+                        log.debug("[DEBUG] Lay newQuestionNode truc tiep (raw object)");
                     }
                     log.debug("[DEBUG] Cau hoi moi: {}", newQ);
                     questionsArray.set(questionIndex, newQ);
@@ -336,6 +363,8 @@ public class GameArtifactServiceImpl implements GameArtifactService {
                 } else {
                     log.warn("[DEBUG] questionIndex {} khong hop le (size: {})", questionIndex, questionsArray.size());
                 }
+            
+            log.debug("[DEBUG] Final contentNode sau khi update: {}", mapper.writeValueAsString(contentNode));
             } else if ("MATCHING_PAIR".equals(artifact.getArtifactType())) {
                 if (contentNode.has("pairs") && contentNode.get("pairs").isArray()) {
                     com.fasterxml.jackson.databind.node.ArrayNode pairsArray =
@@ -344,7 +373,14 @@ public class GameArtifactServiceImpl implements GameArtifactService {
                         com.fasterxml.jackson.databind.JsonNode newPair = newQuestionNode.has("pairs")
                                 ? newQuestionNode.get("pairs").get(0)
                                 : newQuestionNode;
-                        pairsArray.set(questionIndex, newPair);
+                        // Python tra id tam (=1), giu id cu de khong lech thu tu/ID cua bo cap
+                        com.fasterxml.jackson.databind.node.ObjectNode newPairObject =
+                                ((com.fasterxml.jackson.databind.node.ObjectNode) newPair).deepCopy();
+                        com.fasterxml.jackson.databind.JsonNode oldId = pairsArray.get(questionIndex).get("id");
+                        if (oldId != null) {
+                            newPairObject.set("id", oldId);
+                        }
+                        pairsArray.set(questionIndex, newPairObject);
                     }
                 }
             }
@@ -469,11 +505,92 @@ public class GameArtifactServiceImpl implements GameArtifactService {
         return objectMapper.writeValueAsString(response.get("data"));
     }
 
+    private String callPythonSpeedQuizRegenerate(
+            String filePath, int questionIndex, String existingContentJson, RegenerateQuestionRequest request) throws IOException {
+        log.info("Goi Python regenerate Speed Quiz question - index: {}", questionIndex);
+        
+        try {
+            byte[] fileBytes = Files.readAllBytes(Paths.get(filePath));
+            org.springframework.core.io.ByteArrayResource resource = 
+                    new org.springframework.core.io.ByteArrayResource(fileBytes) {
+                        @Override
+                        public String getFilename() {
+                            return Paths.get(filePath).getFileName().toString();
+                        }
+                    };
+
+            org.springframework.http.client.MultipartBodyBuilder builder = 
+                    new org.springframework.http.client.MultipartBodyBuilder();
+            builder.part("file", resource);
+            builder.part("question_index", questionIndex);
+            builder.part("existing_questions_json", existingContentJson);
+            builder.part("question_context", request.getQuestionContext() != null ? request.getQuestionContext() : "");
+            builder.part("difficulty", request.getDifficulty() != null ? request.getDifficulty() : "Trung binh");
+            builder.part("language", request.getLanguage() != null ? request.getLanguage() : "Tieng Viet");
+
+            log.debug("Calling Python endpoint: {}", pythonSpeedquizRegenerateUrl);
+            String responseBody = webClient.post()
+                    .uri(pythonSpeedquizRegenerateUrl)
+                    .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
+                    .body(org.springframework.web.reactive.function.BodyInserters.fromMultipartData(builder.build()))
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+            log.info("[RESPONSE] Python regenerate Speed Quiz response: {}", responseBody);
+            return responseBody;
+        } catch (Exception e) {
+            log.error("Loi khi goi Python regenerate Speed Quiz tai URL={}: {}", 
+                    pythonSpeedquizRegenerateUrl, e.getMessage(), e);
+            throw e;
+        }
+    }
+
+    private String callPythonMatchingPairRegenerate(
+            String filePath, int pairIndex, String existingContentJson, RegenerateQuestionRequest request) throws IOException {
+        log.info("Goi Python regenerate Matching Pair - index: {}", pairIndex);
+        
+        try {
+            byte[] fileBytes = Files.readAllBytes(Paths.get(filePath));
+            org.springframework.core.io.ByteArrayResource resource = 
+                    new org.springframework.core.io.ByteArrayResource(fileBytes) {
+                        @Override
+                        public String getFilename() {
+                            return Paths.get(filePath).getFileName().toString();
+                        }
+                    };
+
+            org.springframework.http.client.MultipartBodyBuilder builder = 
+                    new org.springframework.http.client.MultipartBodyBuilder();
+            builder.part("file", resource);
+            builder.part("pair_index", pairIndex);
+            builder.part("existing_pairs_json", existingContentJson);
+            builder.part("question_context", request.getQuestionContext() != null ? request.getQuestionContext() : "");
+            builder.part("difficulty", request.getDifficulty() != null ? request.getDifficulty() : "Trung binh");
+            builder.part("language", request.getLanguage() != null ? request.getLanguage() : "Tieng Viet");
+
+            log.debug("Calling Python endpoint: {}", pythonMatchingRegenerateUrl);
+            String responseBody = webClient.post()
+                    .uri(pythonMatchingRegenerateUrl)
+                    .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
+                    .body(org.springframework.web.reactive.function.BodyInserters.fromMultipartData(builder.build()))
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+            log.info("[RESPONSE] Python regenerate Matching Pair response: {}", responseBody);
+            return responseBody;
+        } catch (Exception e) {
+            log.error("Loi khi goi Python regenerate Matching Pair tai URL={}: {}", 
+                    pythonMatchingRegenerateUrl, e.getMessage(), e);
+            throw e;
+        }
+    }
+
     private AiGameResponse callPythonAiServiceForRegenerate(
             String filePath, String title, int numQuestions, int timePerQuestion,
             String difficulty, String language, String focusArea) throws IOException {
 
-        // Default: Speed Quiz endpoint cho regenerate
+        // Deprecated: Use callPythonSpeedQuizRegenerate() or callPythonMatchingPairRegenerate() instead
+        // This method is kept for backward compatibility but should not be used for new code
         byte[] fileBytes = Files.readAllBytes(Paths.get(filePath));
 
         org.springframework.core.io.ByteArrayResource resource = new org.springframework.core.io.ByteArrayResource(fileBytes) {
