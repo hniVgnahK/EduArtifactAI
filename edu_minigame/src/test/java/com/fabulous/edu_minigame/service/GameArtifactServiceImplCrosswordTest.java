@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
 
 class GameArtifactServiceImplCrosswordTest {
     private static final String PREVIEW_JSON = """
-            {"success":true,"message":"ok","data":{"size":10,"grid":[],"clues":[
+            {"success":true,"message":"ok","data":{"size":10,"grid":[{"row":5,"col":2,"letter":"P"},{"row":5,"col":3,"letter":"Y"},{"row":5,"col":4,"letter":"T"},{"row":5,"col":5,"letter":"H"},{"row":5,"col":6,"letter":"O"},{"row":5,"col":7,"letter":"N"},{"row":6,"col":4,"letter":"O"},{"row":7,"col":4,"letter":"A"},{"row":8,"col":4,"letter":"N"}],"clues":[
             {"id":1,"direction":"ACROSS","number":1,"clue":"Ngon ngu lap trinh pho bien","answer":"PYTHON","start_row":5,"start_col":2},
             {"id":2,"direction":"DOWN","number":2,"clue":"Mon hoc nghien cuu cac con so","answer":"TOAN","start_row":5,"start_col":4}
             ]},"timestamp":"2026-09-10T00:00:00Z"}
@@ -89,7 +89,8 @@ class GameArtifactServiceImplCrosswordTest {
                         .build())).build();
         GameArtifactServiceImpl service = new GameArtifactServiceImpl(
                 mock(LectureRepository.class), artifactRepository, mock(UserRepository.class),
-                webClient, objectMapper);
+                webClient, objectMapper, mock(AccessService.class),
+                new com.fabulous.edu_minigame.service.impl.GameContentServiceImpl(objectMapper), mock(TemplateService.class));
         ReflectionTestUtils.setField(service, "pythonCrosswordRebuildUrl", "http://python/rebuild");
         ReflectionTestUtils.setField(service, "pythonCrosswordRegenerateUrl", "http://python/regenerate");
         return new TestContext(service, artifactRepository, objectMapper, UUID.randomUUID());

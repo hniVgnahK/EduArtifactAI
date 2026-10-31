@@ -6,6 +6,7 @@ interface AiRegenerateButtonProps {
   artifactId: string;
   questionIndex: number;
   artifactType: string;
+  draftContentJson: string;
   onRegenerated: (newQuestion: SpeedQuizQuestion | MatchingPair) => void;
 }
 
@@ -17,6 +18,7 @@ export default function AiRegenerateButton({
   artifactId,
   questionIndex,
   artifactType,
+  draftContentJson,
   onRegenerated,
 }: AiRegenerateButtonProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -31,20 +33,20 @@ export default function AiRegenerateButton({
     setError('');
     try {
       const response = await apiService.regenerateQuestion(artifactId, questionIndex, {
+        draftContentJson,
         questionContext,
         difficulty,
         language,
       });
 
-      console.log('[DEBUG] API response:', response);
-      console.log('[DEBUG] response.data:', response.data);
-      console.log('[DEBUG] contentJson:', response.data.contentJson);
+
+
 
       // Parse contentJson tu response
       const updatedContent = JSON.parse(response.data.contentJson);
-      console.log('[DEBUG] parsed contentJson:', updatedContent);
-      console.log('[DEBUG] isArray:', Array.isArray(updatedContent));
-      console.log('[DEBUG] looking for questionIndex:', questionIndex);
+
+
+
 
       let extractedItem: SpeedQuizQuestion | MatchingPair | null = null;
 
@@ -57,7 +59,6 @@ export default function AiRegenerateButton({
         extractedItem = updatedContent.pairs?.[questionIndex] ?? null;
       }
 
-      console.log('[DEBUG] extractedItem:', extractedItem);
 
       if (extractedItem) {
         onRegenerated(extractedItem);

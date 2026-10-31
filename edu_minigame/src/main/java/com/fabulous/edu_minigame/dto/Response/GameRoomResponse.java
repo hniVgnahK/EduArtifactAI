@@ -12,7 +12,10 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class GameRoomResponse {
-    private Long id;
+    private java.util.UUID id;
+    private java.time.Instant deadline;
+    private String contentVersion;
+    private boolean legacy;
     private String roomCode;
     private String status;
     private String artifactTitle;

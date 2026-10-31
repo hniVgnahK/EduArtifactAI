@@ -15,6 +15,14 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ParticipantScore extends BaseEntity{
+    private String tokenHash;
+    @Column(columnDefinition="TEXT") private String progressJson = "{}";
+    private java.time.Instant questionStartedAt;
+    private java.time.Instant availableAt;
+    private java.time.Instant deadline;
+    private int currentIndex = 0;
+    private boolean completed = false;
+    @Column(nullable=false) private boolean serverVerified = false;
     @Column(name = "student_name", nullable = false)
     private String studentName;
 

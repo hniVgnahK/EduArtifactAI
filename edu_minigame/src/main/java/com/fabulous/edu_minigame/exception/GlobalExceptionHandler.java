@@ -11,7 +11,45 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice(basePackages = "com.fabulous.edu_minigame.controller")
+@lombok.extern.slf4j.Slf4j
 public class GlobalExceptionHandler {
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Object>> handleUpload(Exception ex) {
+        return ResponseEntity.status(413).body(ApiResponse.error(413,"File vượt giới hạn 50 MB"));
+    }
+    @ExceptionHandler({org.springframework.web.bind.MissingRequestHeaderException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.http.converter.HttpMessageNotReadableException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ApiResponse<Object>> handleBadRequest(Exception ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.error(400,"Dữ liệu hoặc header yêu cầu không hợp lệ"));
+    }
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Object>> handleDenied(Exception ex) {
+        return ResponseEntity.status(403).body(ApiResponse.error(403,"Bạn không có quyền truy cập"));
+    }
+
+    @ExceptionHandler(org.springframework.security.authentication.LockedException.class)
+    public ResponseEntity<ApiResponse<Object>> handleLocked(Exception ex) {
+        return ResponseEntity.status(401).body(ApiResponse.error(401,"Tài khoản đã bị khóa"));
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ApiResponse<Object>> handleForbidden(ForbiddenException ex) {
+        return ResponseEntity.status(403).body(ApiResponse.error(403, ex.getMessage()));
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ApiResponse<Object>> handleConflict(ConflictException ex) {
+        return ResponseEntity.status(409).body(ApiResponse.error(409, ex.getMessage()));
+    }
+
+    @ExceptionHandler(AiServiceException.class)
+    public ResponseEntity<ApiResponse<Object>> handleAi(AiServiceException ex) {
+        log.error("AI service failed", ex);
+        return ResponseEntity.status(502).body(ApiResponse.error(502, ex.getMessage()));
+    }
     /**
      * Bat loi du lieu khong hop le do chung ta chu dong nem ra (vd: trung email, sai dinh dang).
      * Tra ve ma 400 (BAD REQUEST).
@@ -89,9 +127,10 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Object>> handleGlobalException(Exception ex) {
+        log.error("Unhandled API exception", ex);
         ApiResponse<Object> response = ApiResponse.error(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                "Da xay ra loi he thong: " + ex.getMessage());
+                "Đã xảy ra lỗi hệ thống. Vui lòng thử lại.");
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
     }
 }

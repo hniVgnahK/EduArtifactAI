@@ -8,6 +8,8 @@ import lombok.Data;
  */
 @Data
 public class RegenerateQuestionRequest {
+    @jakarta.validation.constraints.Size(max = 2000000)
+    private String draftContentJson;
     private String questionContext;
     private String difficulty;
     private String language;

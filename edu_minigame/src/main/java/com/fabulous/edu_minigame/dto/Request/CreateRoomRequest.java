@@ -17,7 +17,7 @@ public class CreateRoomRequest {
     private UUID artifactId;
 
     @Min(value = 2, message = "So nguoi choi toi thieu la 2")
-    @Max(value = 50, message = "So nguoi choi toi da la 50")
+    @Max(value = 100, message = "So nguoi choi toi da la 100")
     private Integer maxPlayers;
 
     @Min(value = 30, message = "Thoi gian choi toi thieu la 30 giay")

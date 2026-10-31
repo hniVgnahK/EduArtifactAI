@@ -7,9 +7,11 @@ import lombok.Data;
 @Data
 public class UpdateArtifactRequest {
     @NotBlank(message = "Title khong duoc de trong")
+    @jakarta.validation.constraints.Size(max=200)
     private String title;
 
     @NotBlank(message = "Content JSON khong duoc de trong")
+    @jakarta.validation.constraints.Size(max=2000000)
     private String contentJson;
 
     @Valid

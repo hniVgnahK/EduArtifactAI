@@ -17,6 +17,8 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class User extends BaseEntity {
+    @Column(nullable = false)
+    private boolean enabled = true;
     @Column(nullable = false, unique = true)
     private String username;
 

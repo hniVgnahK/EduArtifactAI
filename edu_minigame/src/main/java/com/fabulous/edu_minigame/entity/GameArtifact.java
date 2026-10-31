@@ -17,6 +17,8 @@ import java.util.List;
 @AllArgsConstructor
 public class GameArtifact extends BaseEntity{
     @Column(nullable = false)
+    private boolean archived = false;
+    @Column(nullable = false)
     private String title;
 
     @Column(name = "artifact_type", nullable = false)

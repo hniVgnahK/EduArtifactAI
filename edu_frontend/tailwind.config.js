@@ -30,7 +30,6 @@ export default {
         'on-background': '#181445',
         
         // Primary colors
-        'primary': '#630ed4',
         'primary-dark': '#430796',
         'primary-container': '#7c3aed',
         'on-primary': '#ffffff',
@@ -42,7 +41,6 @@ export default {
         'on-primary-fixed-variant': '#5a00c6',
         
         // Secondary colors
-        'secondary': '#b4136d',
         'secondary-dark': '#8c0053',
         'secondary-container': '#fd56a7',
         'on-secondary': '#ffffff',
@@ -72,6 +70,7 @@ export default {
         
         // Keep backward compatibility for existing components
         primary: {
+          DEFAULT: '#630ed4',
           50: '#f5f3ff',
           100: '#ede9fe',
           200: '#ddd6fe',
@@ -84,6 +83,7 @@ export default {
           900: '#4c1d95',
         },
         secondary: {
+          DEFAULT: '#b4136d',
           50: '#fdf2f8',
           100: '#fce7f3',
           200: '#fbcfe8',

@@ -12,6 +12,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class JoinRoomResponse {
+    private String participantToken;
     private UUID participantId;
     private String playerName;
     private String roomCode;

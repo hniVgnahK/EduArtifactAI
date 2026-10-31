@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 public class ApiResponse<T> {
-    private int status;
+    private boolean success;
 
     private String message;
 
@@ -28,13 +28,13 @@ public class ApiResponse<T> {
      * Factory method giup tao response thanh cong mot cach gon gang.
      */
     public static <T> ApiResponse<T> success(String message, T data) {
-        return new ApiResponse<>(200, message, data, LocalDateTime.now());
+        return new ApiResponse<>(true, message, data, LocalDateTime.now(java.time.Clock.systemUTC()));
     }
 
     /**
      * Factory method giup tao response loi voi message tuy y.
      */
     public static <T> ApiResponse<T> error(int status, String message) {
-        return new ApiResponse<>(status, message, null, LocalDateTime.now());
+        return new ApiResponse<>(false, message, null, LocalDateTime.now(java.time.Clock.systemUTC()));
     }
 }

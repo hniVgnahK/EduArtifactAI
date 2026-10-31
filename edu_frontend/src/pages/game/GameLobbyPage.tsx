@@ -1,4 +1,5 @@
-﻿import { useState, useEffect, useCallback } from 'react';
+import { getParticipant, saveParticipant, clearParticipant } from '../../utils/participantSession';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { apiService } from '../../services/api';
@@ -7,30 +8,10 @@ import { useAuth } from '../../context/AuthContext';
 import Leaderboard from '../../components/game/Leaderboard';
 import type { GameRoom, JoinRoomRequest, ParticipantInfo, Leaderboard as LeaderboardType } from '../../types';
 
-const PARTICIPANT_STORAGE_KEY = (roomCode: string) =>
-  `eduartifact_participant_${roomCode}`;
-
-interface StoredParticipant {
-  participantId: string;
-  playerName: string;
-}
-
-function getStoredParticipant(roomCode: string): StoredParticipant | null {
-  try {
-    const raw = localStorage.getItem(PARTICIPANT_STORAGE_KEY(roomCode));
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveStoredParticipant(roomCode: string, participant: StoredParticipant) {
-  localStorage.setItem(PARTICIPANT_STORAGE_KEY(roomCode), JSON.stringify(participant));
-}
-
-function clearStoredParticipant(roomCode: string) {
-  localStorage.removeItem(PARTICIPANT_STORAGE_KEY(roomCode));
-}
+type StoredParticipant = import('../../types').JoinRoomResponse;
+const getStoredParticipant = getParticipant;
+const saveStoredParticipant = saveParticipant;
+const clearStoredParticipant = clearParticipant;
 
 // Format thoi gian gioi han (giay) sang dang "m:ss" de hien thi trong room info card
 function formatTimeLimit(seconds?: number): string {
@@ -73,6 +54,8 @@ export default function GameLobbyPage() {
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
 
   const isHost = Boolean(user && room && user.userId === room.hostUserId);
+  const roomStatus = room?.status;
+  const roomId = room?.id;
 
   const loadRoom = useCallback(async () => {
     if (!code) return;
@@ -105,7 +88,7 @@ export default function GameLobbyPage() {
       // Dùng VITE_PUBLIC_URL từ .env.local để QR code hoạt động trên mobile
       // Fallback về window.location.origin nếu không có biến môi trường
       const baseUrl = import.meta.env.VITE_PUBLIC_URL || window.location.origin;
-      const url = `${baseUrl}/game/join?code=${code}`;
+      const url = `${baseUrl}/game/${code}`;
       const dataUrl = await QRCode.toDataURL(url, {
         width: 280,
         margin: 2,
@@ -121,27 +104,26 @@ export default function GameLobbyPage() {
   useEffect(() => {
     if (!code) return;
     setStoredParticipant(getStoredParticipant(code));
-    loadRoom();
-    generateQRCode();
+    void Promise.resolve().then(loadRoom);
+    void generateQRCode();
   }, [code, loadRoom, generateQRCode]);
 
   // Load leaderboard khi game dang choi (cho host)
   useEffect(() => {
-    if (!isHost || !room || room.status !== 'PLAYING') return;
-    loadLeaderboard();
+    if (!isHost || roomStatus !== 'PLAYING') return;
+    void Promise.resolve().then(loadLeaderboard);
     // Refresh leaderboard moi 5s
     const interval = setInterval(loadLeaderboard, 5000);
     return () => clearInterval(interval);
-  }, [isHost, room?.status, loadLeaderboard]);
+  }, [isHost, roomStatus, loadLeaderboard]);
 
   // Setup WebSocket event listeners - Chi setup MOT LAN khi component mount
   useEffect(() => {
     if (!code) return;
 
-    console.log('[GameLobby] Setting up WebSocket event listeners');
 
     const handleParticipantJoined = (data: any) => {
-      console.log('[GameLobby] participant_joined event received', data);
+
       if (Array.isArray(data?.participants)) {
         setParticipants(data.participants);
       }
@@ -150,55 +132,55 @@ export default function GameLobbyPage() {
       }
     };
 
-    const handleGameStarted = (data: any) => {
-      console.log('[GameLobby] game_started event received', { data });
+    const handleGameStarted = () => {
+
       
       // Doc truc tiep tu localStorage thay vi dung closure stale
       const currentStored = getStoredParticipant(code);
       const currentIsHost = isHost;
-      
-      console.log('[GameLobby] Role check:', { currentIsHost, hasStored: Boolean(currentStored) });
+
       
       // Chi hoc sinh (khong phai host) moi navigate sang trang choi game
       if (currentIsHost) {
         // Host o lai lobby, cap nhat trang thai phong
-        console.log('[GameLobby] Host detected, staying in lobby');
+
         loadRoom();
         return;
       }
       
       // Hoc sinh: phai da join (co storedParticipant) thi moi duoc vao choi
       if (!currentStored) {
-        console.log('[GameLobby] Student without stored participant, cannot navigate');
+
         return;
       }
-      
-      console.log('[GameLobby] Student navigating to play page');
+
       navigate(`/game/${code}/play`);
     };
 
     const handleScoreUpdate = () => {
-      console.log('[GameLobby] score_update event received');
+
       // Cap nhat leaderboard real-time khi co score update
       loadLeaderboard();
     };
 
     const handleGameEnded = () => {
-      console.log('[GameLobby] game_ended event received');
+
       setError('Phong choi da duoc dong. Ban khong the tiep tuc tham gia.');
-      if (code) clearStoredParticipant(code);
       setRoom((prev) => (prev ? { ...prev, status: 'FINISHED' } : prev));
       // Load leaderboard cuoi cung
       loadLeaderboard();
     };
 
+    const handleSubscribed = async () => { const latest = await loadRoom(); if (latest?.status === 'PLAYING' && getStoredParticipant(code) && !isHost) navigate(`/game/${code}/play`); };
+    websocketService.on('subscribed', handleSubscribed);
     websocketService.on('participant_joined', handleParticipantJoined);
     websocketService.on('game_started', handleGameStarted);
     websocketService.on('score_update', handleScoreUpdate);
     websocketService.on('game_ended', handleGameEnded);
 
     return () => {
-      console.log('[GameLobby] Cleaning up WebSocket listeners');
+
+      websocketService.off('subscribed', handleSubscribed);
       websocketService.off('participant_joined', handleParticipantJoined);
       websocketService.off('game_started', handleGameStarted);
       websocketService.off('score_update', handleScoreUpdate);
@@ -208,31 +190,25 @@ export default function GameLobbyPage() {
 
   // Connect WebSocket khi room da load va role da xac dinh
   useEffect(() => {
-    if (!code || !room) return;
+    if (!code || !roomId) return;
     
     // Host luon connect ngay, hoc sinh chi connect sau khi da join
     const initialParticipant = getStoredParticipant(code);
     const shouldConnect = isHost || Boolean(initialParticipant);
     
     if (!shouldConnect) {
-      console.log('[GameLobby] Not connecting WebSocket yet - student has not joined');
+
       return;
     }
 
-    console.log('[GameLobby] Connecting WebSocket', { 
-      code, 
-      isHost, 
-      hasStoredParticipant: Boolean(initialParticipant),
-      wsState: websocketService.getState()
-    });
     
     websocketService.connect(code);
 
     return () => {
-      console.log('[GameLobby] Disconnecting WebSocket');
+
       websocketService.disconnect();
     };
-  }, [code, room?.id, isHost, storedParticipant]);
+  }, [code, roomId, isHost, storedParticipant]);
 
   const handleJoinRoom = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,15 +222,12 @@ export default function GameLobbyPage() {
       const response = await apiService.joinRoom(code, request);
       const joinData = response.data;
 
-      const stored: StoredParticipant = {
-        participantId: joinData.participantId,
-        playerName: joinData.playerName,
-      };
+      const stored: StoredParticipant = joinData;
       saveStoredParticipant(code, stored);
       setStoredParticipant(stored);
       
       // Sau khi set storedParticipant, useEffect se tu dong connect WebSocket
-      console.log('[GameLobby] Student joined successfully, stored participant:', stored);
+
       
       await loadRoom();
     } catch (err) {

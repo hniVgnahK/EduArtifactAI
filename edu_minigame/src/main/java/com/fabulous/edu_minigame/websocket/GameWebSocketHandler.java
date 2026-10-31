@@ -1,228 +1,66 @@
 package com.fabulous.edu_minigame.websocket;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.*;
+import com.fabulous.edu_minigame.service.SocketAccessService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.springframework.web.socket.CloseStatus;
-import org.springframework.web.socket.TextMessage;
-import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.*;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+import java.util.*;
+import java.util.concurrent.*;
 
-import java.io.IOException;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
-
-/**
- * WebSocket Handler cho real-time game events.
- * - Quan ly ket noi theo room
- * - Broadcast message den tat ca participant trong room
- * - Xu ly disconnect
- */
-@Component
-@Slf4j
-@RequiredArgsConstructor
+@Component @RequiredArgsConstructor @Slf4j
 public class GameWebSocketHandler extends TextWebSocketHandler {
-
-    /**
-     * Map<roomCode, List<WebSocketSession>> - tat ca session theo phong
-     */
-    private final Map<String, List<WebSocketSession>> roomSessions = new ConcurrentHashMap<>();
-
-    /**
-     * Map<sessionId, roomCode> - session thuoc phong nao
-     */
-    private final Map<String, String> sessionRooms = new ConcurrentHashMap<>();
-
-    private final ObjectMapper objectMapper; // ✅ Inject từ JacksonConfig
-
-    /**
-     * WebSocket message format:
-     * {
-     *   "action": "subscribe|unsubscribe|broadcast",
-     *   "roomCode": "ABC123",
-     *   "event": { ... }
-     * }
-     */
-    @Override
-    protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
-        try {
-            WebSocketMessage wsMessage = objectMapper.readValue(message.getPayload(), WebSocketMessage.class);
-
-            switch (wsMessage.action.toLowerCase()) {
-                case "subscribe":
-                    subscribeToRoom(session, wsMessage.roomCode);
-                    break;
-                case "unsubscribe":
-                    unsubscribeFromRoom(session);
-                    break;
-                case "broadcast":
-                    // Client gui broadcast (vd: score update)
-                    broadcastToRoom(wsMessage.roomCode, wsMessage.event);
-                    break;
-                default:
-                    log.warn("Unknown WebSocket action: {}", wsMessage.action);
-            }
-        } catch (Exception e) {
-            log.error("Error processing WebSocket message: {}", e.getMessage(), e);
-            sendError(session, "Invalid message format");
+    private final ObjectMapper mapper;
+    private final SocketAccessService access;
+    private final Map<String,CopyOnWriteArrayList<WebSocketSession>> rooms=new ConcurrentHashMap<>();
+    private final Map<String,WebSocketSession> connections=new ConcurrentHashMap<>();
+    private final Map<String,Long> analyticsSentAt=new ConcurrentHashMap<>();
+    private final Set<String> pendingAnalytics=ConcurrentHashMap.newKeySet();
+    @Override public void afterConnectionEstablished(WebSocketSession session){
+        connections.put(session.getId(),session);session.getAttributes().put("connectedAt",System.currentTimeMillis());
+        send(session,WebSocketEvent.builder().eventType("connected").data(Map.of()).build());
+    }
+    @Override protected void handleTextMessage(WebSocketSession session,TextMessage message){
+        try{
+            JsonNode data=mapper.readTree(message.getPayload());String action=data.path("action").asText();
+            if(action.equals("unsubscribe")){remove(session);return;}
+            if(!action.equals("subscribe"))throw new IllegalArgumentException("Client chỉ được subscribe hoặc unsubscribe");
+            String code=data.path("roomCode").asText().toUpperCase(Locale.ROOT);
+            UUID id=data.hasNonNull("participantId")?UUID.fromString(data.get("participantId").asText()):null;
+            var identity=access.authorize(code,data.path("participantToken").asText(null),id,data.path("authToken").asText(null));
+            if(!access.stillAllowed(code,identity))throw new IllegalArgumentException("Phiên kết nối hết hạn");
+            remove(session);session.getAttributes().put("code",code);session.getAttributes().put("identity",identity);
+            rooms.computeIfAbsent(code,k->new CopyOnWriteArrayList<>()).add(session);
+            send(session,WebSocketEvent.builder().eventType("subscribed").roomCode(code).data(Map.of()).build());
+        }catch(Exception ex){log.warn("WebSocket subscription rejected type={}",ex.getClass().getSimpleName());send(session,WebSocketEvent.builder().eventType("error").data(Map.of("message","Không thể thực hiện yêu cầu WebSocket")).build());}
+    }
+    @Override public void afterConnectionClosed(WebSocketSession session,CloseStatus status){remove(session);connections.remove(session.getId());}
+    @Override public void handleTransportError(WebSocketSession session,Throwable error){close(session);}
+    private void remove(WebSocketSession session){Object code=session.getAttributes().remove("code");session.getAttributes().remove("identity");if(code!=null){var list=rooms.get(code.toString());if(list!=null){list.remove(session);if(list.isEmpty())rooms.remove(code.toString(),list);}}}
+    public void broadcastToRoom(String code,WebSocketEvent event){
+        var list=rooms.get(code);if(list==null)return;
+        if(event.getEventType().equals("analytics_updated")){
+            long now=System.currentTimeMillis();Long last=analyticsSentAt.putIfAbsent(code,now);
+            if(last!=null && now-last<1000){pendingAnalytics.add(code);return;}analyticsSentAt.put(code,now);
+        }
+        for(WebSocketSession session:list){
+            var identity=(SocketAccessService.Identity)session.getAttributes().get("identity");
+            if(identity==null || !access.stillAllowed(code,identity)){close(session);continue;}
+            if(event.getEventType().equals("analytics_updated") && !identity.host())continue;
+            send(session,event);
         }
     }
-
-    @Override
-    public void afterConnectionEstablished(WebSocketSession session) {
-        log.info("WebSocket connection established: sessionId={}", session.getId());
-        sendMessage(session, WebSocketEvent.builder()
-                .eventType("connected")
-                .data(Map.of("sessionId", session.getId()))
-                .build());
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=1000)
+    public void flushAnalytics(){for(String code:List.copyOf(pendingAnalytics)){if(pendingAnalytics.remove(code)){analyticsSentAt.remove(code);broadcastToRoom(code,WebSocketEvent.builder().eventType("analytics_updated").roomCode(code).data(Map.of()).build());}}}
+    private void send(WebSocketSession session,WebSocketEvent event){
+        try{synchronized(session){if(session.isOpen())session.sendMessage(new TextMessage(mapper.writeValueAsString(event)));}}
+        catch(Exception ex){log.debug("WebSocket send failed session={}",session.getId());close(session);}
     }
-
-    @Override
-    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        log.info("WebSocket connection closed: sessionId={}, status={}", session.getId(), status);
-        unsubscribeFromRoom(session);
-    }
-
-    @Override
-    public void handleTransportError(WebSocketSession session, Throwable exception) {
-        log.error("WebSocket transport error: sessionId={}, error={}", session.getId(), exception.getMessage());
-        unsubscribeFromRoom(session);
-    }
-
-    /**
-     * Subscribe session vao room.
-     */
-    private void subscribeToRoom(WebSocketSession session, String roomCode) {
-        if (roomCode == null || roomCode.isBlank()) {
-            sendError(session, "Room code is required");
-            return;
-        }
-
-        // Remove from current room if exists
-        unsubscribeFromRoom(session);
-
-        // Add to new room
-        sessionRooms.put(session.getId(), roomCode);
-        roomSessions.computeIfAbsent(roomCode, k -> new java.util.concurrent.CopyOnWriteArrayList<>())
-                .add(session);
-
-        log.info("Session {} subscribed to room {}", session.getId(), roomCode);
-
-        // Notify client
-        sendMessage(session, WebSocketEvent.builder()
-                .eventType("subscribed")
-                .data(Map.of("roomCode", roomCode))
-                .build());
-
-        // Broadcast to room that someone joined
-        broadcastToRoom(roomCode, WebSocketEvent.builder()
-                .eventType("participant_joined")
-                .data(Map.of("sessionId", session.getId()))
-                .build());
-    }
-
-    /**
-     * Unsubscribe session khoi room hien tai.
-     */
-    private void unsubscribeFromRoom(WebSocketSession session) {
-        String roomCode = sessionRooms.remove(session.getId());
-        if (roomCode != null) {
-            List<WebSocketSession> sessions = roomSessions.get(roomCode);
-            if (sessions != null) {
-                sessions.removeIf(s -> s.getId().equals(session.getId()));
-                if (sessions.isEmpty()) {
-                    roomSessions.remove(roomCode);
-                }
-            }
-            log.info("Session {} unsubscribed from room {}", session.getId(), roomCode);
-
-            // Broadcast to room that someone left
-            broadcastToRoom(roomCode, WebSocketEvent.builder()
-                    .eventType("participant_left")
-                    .data(Map.of("sessionId", session.getId()))
-                    .build());
-        }
-    }
-
-    /**
-     * Broadcast event den tat ca session trong room (tru sender).
-     */
-    public void broadcastToRoom(String roomCode, WebSocketEvent event) {
-        broadcastToRoom(roomCode, event, null);
-    }
-
-    /**
-     * Broadcast event den tat ca session trong room (co the exclude sender).
-     */
-    public void broadcastToRoom(String roomCode, WebSocketEvent event, String excludeSessionId) {
-        List<WebSocketSession> sessions = roomSessions.get(roomCode);
-        if (sessions == null || sessions.isEmpty()) {
-            log.debug("No sessions in room {} for broadcast", roomCode);
-            return;
-        }
-
-        String eventJson;
-        try {
-            eventJson = objectMapper.writeValueAsString(event);
-        } catch (Exception e) {
-            log.error("Error serializing event: {}", e.getMessage());
-            return;
-        }
-
-        for (WebSocketSession session : sessions) {
-            if (excludeSessionId != null && session.getId().equals(excludeSessionId)) {
-                continue;
-            }
-            try {
-                session.sendMessage(new TextMessage(eventJson));
-            } catch (IOException e) {
-                log.error("Error sending message to session {}: {}", session.getId(), e.getMessage());
-            }
-        }
-
-        log.debug("Broadcasted {} event to {} sessions in room {}",
-                event.getEventType(),
-                sessions.size(),
-                roomCode);
-    }
-
-    /**
-     * Send message den mot session cu the.
-     */
-    private void sendMessage(WebSocketSession session, WebSocketEvent event) {
-        try {
-            String json = objectMapper.writeValueAsString(event);
-            session.sendMessage(new TextMessage(json));
-        } catch (IOException e) {
-            log.error("Error sending message to session {}: {}", session.getId(), e.getMessage());
-        }
-    }
-
-    /**
-     * Send error message.
-     */
-    private void sendError(WebSocketSession session, String error) {
-        sendMessage(session, WebSocketEvent.builder()
-                .eventType("error")
-                .data(Map.of("message", error))
-                .build());
-    }
-
-    /**
-     * Get so luong participant trong room.
-     */
-    public int getParticipantCount(String roomCode) {
-        List<WebSocketSession> sessions = roomSessions.get(roomCode);
-        return sessions != null ? sessions.size() : 0;
-    }
-
-    // Inner classes for message parsing
-    private static class WebSocketMessage {
-        public String action;
-        public String roomCode;
-        public WebSocketEvent event;
-    }
+    private void close(WebSocketSession session){try{session.close(CloseStatus.POLICY_VIOLATION);}catch(Exception ignored){ }remove(session);connections.remove(session.getId());}
+    public void disconnectUser(UUID id){for(WebSocketSession session:connections.values()){var identity=(SocketAccessService.Identity)session.getAttributes().get("identity");if(identity!=null && id.equals(identity.userId()))close(session);}}
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=5000)
+    public void expireConnections(){for(WebSocketSession session:connections.values()){var identity=(SocketAccessService.Identity)session.getAttributes().get("identity");String code=(String)session.getAttributes().get("code");if(identity==null){if(System.currentTimeMillis()-(long)session.getAttributes().get("connectedAt")>10000)close(session);}else if(!access.stillAllowed(code,identity))close(session);}}
+    public int getParticipantCount(String code){var list=rooms.get(code);return list==null?0:list.size();}
 }

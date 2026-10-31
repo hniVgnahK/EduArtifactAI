@@ -13,6 +13,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ParticipantScoreResponse {
+    private boolean serverVerified;
     private UUID id;
     private String playerName;
     private Integer score;

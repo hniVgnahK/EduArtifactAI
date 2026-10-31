@@ -19,9 +19,12 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
     private final GameWebSocketHandler gameWebSocketHandler;
 
+    @org.springframework.beans.factory.annotation.Value("${app.allowed-origins}")
+    private String allowedOrigins;
+
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(gameWebSocketHandler, "/ws/game")
-                .setAllowedOrigins("*");
+                .setAllowedOrigins(allowedOrigins.split(","));
     }
 }

@@ -1,23 +1,26 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { ToastContainer } from './components/ToastContainer';
 import { useInitializeToast } from './hooks/useInitializeToast';
 import ErrorBoundary from './components/ErrorBoundary';
-import LoginPage from './pages/auth/LoginPage';
-import RegisterPage from './pages/auth/RegisterPage';
-import DashboardPage from './pages/dashboard/DashboardPage';
-import ArtifactListPage from './pages/dashboard/ArtifactListPage';
-import CreateArtifactPage from './pages/dashboard/CreateArtifactPage';
-import ArtifactEditorPage from './pages/dashboard/ArtifactEditorPage';
-import AnalyticsPage from './pages/dashboard/AnalyticsPage';
-import ProfilePage from './pages/dashboard/ProfilePage';
-import GameLobbyPage from './pages/game/GameLobbyPage';
-import GamePlayPage from './pages/game/GamePlayPage';
-import JoinGamePage from './pages/game/JoinGamePage';
+const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
+const DashboardPage = lazy(() => import('./pages/dashboard/DashboardPage'));
+const ArtifactListPage = lazy(() => import('./pages/dashboard/ArtifactListPage'));
+const CreateArtifactPage = lazy(() => import('./pages/dashboard/CreateArtifactPage'));
+const ArtifactEditorPage = lazy(() => import('./pages/dashboard/ArtifactEditorPage'));
+const AnalyticsPage = lazy(() => import('./pages/dashboard/AnalyticsPage'));
+const ProfilePage = lazy(() => import('./pages/dashboard/ProfilePage'));
+const GameLobbyPage = lazy(() => import('./pages/game/GameLobbyPage'));
+const GamePlayPage = lazy(() => import('./pages/game/GamePlayPage'));
+const JoinGamePage = lazy(() => import('./pages/game/JoinGamePage'));
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+const AdminPage = lazy(() => import('./pages/dashboard/AdminPage'));
+
+function ProtectedRoute({ children, admin = false }: { children: React.ReactNode; admin?: boolean }) {
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   if (isLoading) {
     return (
@@ -31,6 +34,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/login" replace />;
   }
 
+  if (admin && user?.role !== 'ADMIN') return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 
@@ -48,6 +52,7 @@ function AppRoutes() {
       <Route path="/game/:code/play" element={<GamePlayPage />} />
 
       {/* Protected Routes */}
+      <Route path="/admin" element={<ProtectedRoute admin><AdminPage /></ProtectedRoute>} />
       <Route
         path="/dashboard"
         element={
@@ -106,7 +111,7 @@ export default function App() {
       <BrowserRouter>
         <ToastProvider>
           <AuthProvider>
-            <AppRoutes />
+            <Suspense fallback={<div role="status" className="p-8">Đang tải…</div>}><AppRoutes /></Suspense>
             <ToastContainer />
           </AuthProvider>
         </ToastProvider>

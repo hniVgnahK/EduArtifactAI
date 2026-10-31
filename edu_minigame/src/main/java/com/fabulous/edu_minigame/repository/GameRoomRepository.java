@@ -15,6 +15,13 @@ import java.util.UUID;
 
 @Repository
 public interface GameRoomRepository extends JpaRepository<GameRoom, UUID> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM GameRoom r WHERE r.roomCode = :code")
+    Optional<GameRoom> lockByCode(@Param("code") String code);
+
+    List<GameRoom> findByStatus(com.fabulous.edu_minigame.entity.Enum.RoomStatus status);
+    @Query("SELECT r.roomCode FROM GameRoom r WHERE r.status = :status")
+    List<String> findCodesByStatus(@Param("status") com.fabulous.edu_minigame.entity.Enum.RoomStatus status);
     // Hàm tìm phòng chơi bằng mã PIN (roomCode)
     Optional<GameRoom> findByRoomCode(String roomCode);
     

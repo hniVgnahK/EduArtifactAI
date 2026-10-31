@@ -10,6 +10,8 @@ import lombok.Data;
  */
 @Data
 public class CrosswordDraftEntryRequest {
+    @Size(max=50)
+    private java.util.List<@jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(50) Integer> source_refs = new java.util.ArrayList<>();
     @NotBlank(message = "Answer khong duoc de trong")
     @Size(min = 3, max = 12, message = "Answer phai dai tu 3 den 12 ky tu")
     @Pattern(regexp = "^[\\p{L}]+$", message = "Answer chi duoc chua chu cai")

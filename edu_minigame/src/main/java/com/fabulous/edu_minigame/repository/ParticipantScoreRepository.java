@@ -12,6 +12,12 @@ import java.util.UUID;
 
 @Repository
 public interface ParticipantScoreRepository extends JpaRepository<ParticipantScore, UUID> {
+    @Query("SELECT p.gameRoom.roomCode FROM ParticipantScore p WHERE p.id = :id")
+    java.util.Optional<String> findRoomCodeByParticipantId(@Param("id") UUID id);
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM ParticipantScore p WHERE p.id = :id")
+    java.util.Optional<ParticipantScore> lockById(@Param("id") UUID id);
+    long countByGameRoom(GameRoom room);
     List<ParticipantScore> findByGameRoom(GameRoom gameRoom);
     
     /**

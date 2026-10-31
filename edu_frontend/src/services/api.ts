@@ -1,3 +1,5 @@
+import { newSubmissionId } from '../utils/submissionId';
+import type { PlayerState, SubmitAnswer, FileDownload, TemplateSetting, AdminUser, AdminStatus } from '../types/gameSession';
 import axios, { type AxiosInstance, type AxiosError } from 'axios';
 import type {
   ApiResponse,
@@ -10,7 +12,6 @@ import type {
   Leaderboard,
   CreateRoomRequest,
   RoomQuestions,
-  ScoreUpdateRequest,
   CrosswordDraft,
   RegenerateQuestionRequest,
   DashboardStats,
@@ -36,6 +37,11 @@ export function setToastCallback(
   showToastCallback = callback;
 }
 
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) { super(message); this.name = 'ApiError'; this.status = status; }
+}
+
 class ApiService {
   private client: AxiosInstance;
   private token: string | null = null;
@@ -53,7 +59,7 @@ class ApiService {
 
     // Add request interceptor for auth token
     this.client.interceptors.request.use((config) => {
-      if (this.token) {
+      if (this.token && !config.headers['X-Participant-Token']) {
         config.headers.Authorization = `Bearer ${this.token}`;
       }
       // ✅ Ensure ngrok bypass header is always present
@@ -66,7 +72,7 @@ class ApiService {
       (response) => response,
       (error: AxiosError<ApiResponse<unknown>>) => {
         // Handle 401 Unauthorized - token expired or invalid
-        if (error.response?.status === 401) {
+        if (error.response?.status === 401 && !error.config?.headers?.['X-Participant-Token']) {
           // Call logout to clear auth state and local storage
           const logoutFn = getLogoutCallback();
           if (logoutFn) {
@@ -85,7 +91,7 @@ class ApiService {
 
         const message = error.response?.data?.message || error.message || 'An error occurred';
         console.error('API Error:', message);
-        return Promise.reject(new Error(message));
+        return Promise.reject(new ApiError(message, error.response?.status || 0));
       }
     );
   }
@@ -135,6 +141,7 @@ class ApiService {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
+        timeout: 140000,
       }
     );
     return response.data;
@@ -152,6 +159,10 @@ class ApiService {
       crossword,
     });
     return response.data;
+  }
+
+  async previewArtifact(id: string, title: string, contentJson: string, crossword?: CrosswordDraft): Promise<GameArtifact> {
+    return (await this.client.post<ApiResponse<GameArtifact>>(`/artifacts/${id}/preview`, { title, contentJson, crossword }, { timeout: 140000 })).data.data;
   }
 
   async deleteArtifact(id: string): Promise<ApiResponse<void>> {
@@ -212,16 +223,28 @@ class ApiService {
     return response.data;
   }
 
-  // Cap nhat diem cho participant - Guest access
-  async updateScore(
-    participantId: string,
-    request: ScoreUpdateRequest
-  ): Promise<ApiResponse<unknown>> {
-    const response = await this.client.post<ApiResponse<unknown>>(
-      `/rooms/participants/${participantId}/score`,
-      request
-    );
-    return response.data;
+  async getPlayerState(id: string, token: string): Promise<PlayerState> {
+    return (await this.client.get<ApiResponse<PlayerState>>(`/rooms/participants/${id}/state`, { headers: { 'X-Participant-Token': token } })).data.data;
+  }
+
+  async submitAnswer(id: string, token: string, answer: SubmitAnswer): Promise<PlayerState> {
+    return (await this.client.post<ApiResponse<PlayerState>>(`/rooms/participants/${id}/answers`, answer, { headers: { 'X-Participant-Token': token } })).data.data;
+  }
+
+  async saveCrosswordDraft(id: string, token: string, cells: Record<string,string>): Promise<PlayerState> {
+    return (await this.client.put<ApiResponse<PlayerState>>(`/rooms/participants/${id}/draft`, { submissionId: newSubmissionId(), cells }, { headers: { 'X-Participant-Token': token } })).data.data;
+  }
+
+  async getTemplates(): Promise<TemplateSetting[]> { return (await this.client.get<ApiResponse<TemplateSetting[]>>('/templates')).data.data; }
+  async getAdminUsers(search = '', page = 0): Promise<PagedResponse<AdminUser>> { return (await this.client.get<ApiResponse<PagedResponse<AdminUser>>>('/admin/users', { params: { search, page } })).data.data; }
+  async updateAdminUser(user: AdminUser): Promise<AdminUser> { return (await this.client.put<ApiResponse<AdminUser>>(`/admin/users/${user.id}`, { enabled: user.enabled, role: user.role })).data.data; }
+  async getAdminStatus(): Promise<AdminStatus> { return (await this.client.get<ApiResponse<AdminStatus>>('/admin/status')).data.data; }
+  async updateTemplate(setting: TemplateSetting): Promise<TemplateSetting> { return (await this.client.put<ApiResponse<TemplateSetting>>('/admin/templates', setting)).data.data; }
+
+  private async file(url: string): Promise<Blob> {
+    const file = (await this.client.get<ApiResponse<FileDownload>>(url)).data.data;
+    const bytes = Uint8Array.from(atob(file.contentBase64), c => c.charCodeAt(0));
+    return new Blob([bytes], { type: file.contentType });
   }
 
   // ============ Analytics APIs ============
@@ -263,19 +286,9 @@ class ApiService {
     return response.data;
   }
 
-  async exportArtifactAnalysis(artifactId: string): Promise<Blob> {
-    const response = await this.client.get(`/analytics/artifacts/${artifactId}/export/excel`, {
-      responseType: 'blob',
-    });
-    return response.data;
-  }
-
-  async exportSessionAnalysis(roomCode: string): Promise<Blob> {
-    const response = await this.client.get(`/analytics/sessions/${roomCode}/export/excel`, {
-      responseType: 'blob',
-    });
-    return response.data;
-  }
+  async exportArtifactAnalysis(id: string): Promise<Blob> { return this.file(`/analytics/artifacts/${id}/export/excel`); }
+  async exportSessionAnalysis(code: string): Promise<Blob> { return this.file(`/analytics/sessions/${code}/export/excel`); }
+  async exportSessionCsv(code: string, dataset: 'players' | 'questions'): Promise<Blob> { return this.file(`/analytics/sessions/${code}/export/csv?dataset=${dataset}`); }
 
   // ============ User Profile APIs ============
   async getUserProfile(): Promise<ApiResponse<UserProfile>> {

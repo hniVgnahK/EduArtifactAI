@@ -41,12 +41,48 @@ logger.info(f"Environment: {os.getenv('ENVIRONMENT', 'development')}")
 
 app.include_router(ai_router.router)  # Đăng ký router cho các endpoint AI
 
-# Khởi tạo endpoint kiểm tra (Health Check)
-@app.get("/")
-async def root():
-    logger.info("Health check endpoint called")
-    return {
-        "status": "success",
-        "message": "EduArtifact AI Python Service đang hoạt động!",
-        "environment": os.getenv("ENVIRONMENT", "unknown")
-    }
+from fastapi.exceptions import RequestValidationError
+from fastapi import Request
+from starlette.exceptions import HTTPException
+from starlette.responses import Response
+import asyncio
+from typing import Callable, Awaitable
+from fastapi.responses import JSONResponse
+from app.schemas.contracts import ApiResponse, HealthData
+from app.services.ai_service import METRICS
+
+
+@app.middleware("http")
+async def bounded_request(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+    """Cap the complete AI request, including extraction and retry time."""
+    try:
+        async with asyncio.timeout(120):
+            return await call_next(request)
+    except TimeoutError:
+        return JSONResponse(status_code=504, content=ApiResponse(success=False, message="Quá thời gian xử lý AI", data=None).model_dump())
+
+
+@app.exception_handler(HTTPException)
+async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
+    """Keep error bodies identical to the Java API envelope."""
+    return JSONResponse(status_code=exc.status_code, content=ApiResponse(success=False, message=str(exc.detail), data=None).model_dump())
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse(status_code=422, content=ApiResponse(success=False, message="Dữ liệu yêu cầu không hợp lệ", data=None).model_dump())
+
+
+@app.exception_handler(Exception)
+async def internal_error(request: Request, exc: Exception) -> JSONResponse:
+    logger.error("Request failed path=%s type=%s", request.url.path, type(exc).__name__)
+    return JSONResponse(status_code=500, content=ApiResponse(success=False, message="Dịch vụ AI gặp lỗi", data=None).model_dump())
+
+
+@app.get("/", response_model=ApiResponse[HealthData])
+async def root() -> ApiResponse[HealthData]:
+    """Report service status without exposing secrets or document content."""
+    count = int(METRICS["requests"])
+    return ApiResponse(message="AI service", data=HealthData(
+        keyConfigured=bool(os.getenv("GEMINI_API_KEY")), model=os.getenv("GEMINI_MODEL", "gemini-3.6-flash"),
+        requests=count, failures=int(METRICS["failures"]), averageGenerationMs=METRICS["totalMs"] / max(1, count)))

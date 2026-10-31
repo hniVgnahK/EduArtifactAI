@@ -23,7 +23,7 @@ class WordPlacement:
 class CrosswordGrid:
     """Quản lý grid và placement của các từ."""
     
-    def __init__(self, size: int):
+    def __init__(self, size: int) -> None:
         """
         Khởi tạo grid rỗng.
         
@@ -131,7 +131,7 @@ class CrosswordGrid:
             number=number
         )
         self.placements.append(placement)
-        logger.info("Placed word '%s' at (%d,%d) %s", word, row, col, direction)
+        logger.debug("Placed word '%s' at (%d,%d) %s", word, row, col, direction)
         return True
     
     def find_intersections(self, word: str) -> List[Tuple[int, int, str, int]]:
@@ -288,11 +288,35 @@ def generate_crossword_grid_strict(
     Raises:
         ValueError: Neu danh sach khong the tao thanh mot luoi day du.
     """
-    grid = generate_crossword_grid(words_with_clues, grid_size)
-    if grid is None or len(grid.placements) != len(words_with_clues):
-        placed_count = 0 if grid is None else len(grid.placements)
-        raise ValueError(
-            f"Khong the dat tat ca dap an vao luoi {grid_size}x{grid_size}: "
-            f"chi dat duoc {placed_count}/{len(words_with_clues)} tu"
-        )
-    return grid
+    from copy import deepcopy
+    if not words_with_clues or len(words_with_clues) < 2 or any(len(word) > grid_size for word, _ in words_with_clues):
+        raise ValueError("Khong the dat tat ca dap an vao luoi")
+    ordered = sorted(words_with_clues, key=lambda item: len(item[0]), reverse=True)
+    nodes = 0
+
+    def place_rest(grid: CrosswordGrid, pending: List[Tuple[str, str]]) -> Optional[CrosswordGrid]:
+        nonlocal nodes
+        if not pending:
+            return grid
+        if nodes >= 8000:
+            return None
+        for index, (word, clue) in enumerate(pending):
+            candidates = grid.find_intersections(word)
+            for row, col, direction, _ in candidates[:24]:
+                nodes += 1
+                if nodes >= 8000:
+                    return None
+                candidate = deepcopy(grid)
+                if candidate.place_word(word, clue, row, col, direction, len(grid.placements) + 1):
+                    result = place_rest(candidate, pending[:index] + pending[index + 1:])
+                    if result is not None:
+                        return result
+        return None
+
+    for index, (word, clue) in enumerate(ordered[:3]):
+        grid = CrosswordGrid(grid_size)
+        if grid.place_word(word, clue, grid_size // 2, (grid_size - len(word)) // 2, "ACROSS", 1):
+            result = place_rest(grid, ordered[:index] + ordered[index + 1:])
+            if result is not None:
+                return result
+    raise ValueError(f"Khong the dat tat ca dap an vao luoi {grid_size}x{grid_size}")

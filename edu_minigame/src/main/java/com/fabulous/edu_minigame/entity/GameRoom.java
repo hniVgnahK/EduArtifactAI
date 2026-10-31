@@ -16,6 +16,13 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class GameRoom extends BaseEntity {
+    @Column(columnDefinition="TEXT") private String snapshotContent;
+    private String snapshotTitle;
+    private String snapshotType;
+    private String contentVersion;
+    private java.time.Instant startedAt;
+    private java.time.Instant deadline;
+    private java.time.Instant endedAt;
     @Column(name = "room_code", nullable = false, unique = true, length = 10)
     private String roomCode; // Mã PIN để học sinh nhập vào
 

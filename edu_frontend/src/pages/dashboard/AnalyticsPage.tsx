@@ -1,3 +1,4 @@
+import { websocketService } from '../../services/websocket';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardTopBar from '../../components/layout/DashboardTopBar';
@@ -102,19 +103,38 @@ export default function AnalyticsPage() {
     }
   };
 
+  useEffect(() => {
+    if (!selectedRoomCode) return;
+    let dirty = true, running = false;
+    const markDirty = () => { dirty = true; };
+    const update = async () => {
+      if (!dirty || running) return;
+      dirty = false; running = true;
+      try {
+        const [questions, dashboard] = await Promise.all([apiService.getQuestionAnalysisBySession(selectedRoomCode), apiService.getDashboardStats()]);
+        setQuestionAnalysis(questions.data); setStats(dashboard.data);
+      } catch { dirty = true; }
+      finally { running = false; }
+    };
+    websocketService.on('analytics_updated', markDirty); websocketService.on('subscribed', markDirty); websocketService.on('game_ended', markDirty);
+    websocketService.connect(selectedRoomCode);
+    const timer = setInterval(update, 1000);
+    return () => { clearInterval(timer); websocketService.off('analytics_updated', markDirty); websocketService.off('subscribed', markDirty); websocketService.off('game_ended', markDirty); websocketService.disconnect(); };
+  }, [selectedRoomCode]);
+
   const handleSelectSession = (session: GameSessionHistory) => {
     setSelectedRoomCode(session.roomCode);
     setSelectedSession(session);
     loadQuestionAnalysisBySession(session.roomCode);
   };
 
-  const handleExportSessionAnalysis = async (roomCode: string) => {
+  const handleExportSessionAnalysis = async (roomCode: string, dataset?: 'players' | 'questions') => {
     try {
-      const blob = await apiService.exportSessionAnalysis(roomCode);
+      const blob = dataset ? await apiService.exportSessionCsv(roomCode, dataset) : await apiService.exportSessionAnalysis(roomCode);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `session_${roomCode}_analysis.xlsx`;
+      a.download = dataset ? `session_${roomCode}_${dataset}.csv` : `session_${roomCode}_analysis.xlsx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -514,10 +534,12 @@ export default function AnalyticsPage() {
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">Question Analysis</h3>
                 {selectedSession && (
                   <p className="text-sm text-gray-600">
-                    Analyzing session: <span className="font-medium">{selectedSession.roomCode}</span> - {selectedSession.artifactTitle}
+                    {selectedSession.legacy && <strong className="mr-2 text-error">Dữ liệu lịch sử chưa xác minh</strong>} Phiên đang phân tích: <span className="font-medium">{selectedSession.roomCode}</span> - {selectedSession.artifactTitle}
                   </p>
                 )}
               </div>
+              {selectedSession?.gameType === 'MATCHING_PAIR' && <p className="text-sm text-on-surface-variant">Tỷ lệ đúng tính theo lần thử đầu tiên của mỗi người chơi/cặp.</p>}
+              {selectedRoomCode && <div className="flex flex-wrap gap-2"><button className="rounded-xl border border-outline-variant px-3 py-2 text-sm" onClick={() => void handleExportSessionAnalysis(selectedRoomCode, 'players')}>CSV bảng điểm</button><button className="rounded-xl border border-outline-variant px-3 py-2 text-sm" onClick={() => void handleExportSessionAnalysis(selectedRoomCode, 'questions')}>CSV câu hỏi</button></div>}
               {selectedRoomCode && (
                 <button
                   onClick={() => handleExportSessionAnalysis(selectedRoomCode)}
@@ -550,7 +572,7 @@ export default function AnalyticsPage() {
                   
                   return (
                     <div
-                      key={q.questionIndex}
+                      key={`${q.contentVersion}-${q.questionIndex}`}
                       className={`border rounded-lg p-4 ${bgColor}`}
                     >
                       <div className="flex justify-between items-start mb-2">
@@ -564,10 +586,10 @@ export default function AnalyticsPage() {
                             ? 'bg-yellow-100 text-yellow-800'
                             : 'bg-red-100 text-red-800'
                         }`}>
-                          {correctPercent.toFixed(1)}% correct
+                          {correctPercent.toFixed(1)}% đúng trên số đã trả lời
                         </span>
                       </div>
-                      <p className="text-sm text-gray-600">Total answers: {q.totalAnswers}</p>
+                      <p className="text-sm text-gray-600">Đã trả lời: {q.totalAnswers} / {q.totalParticipants} · Chưa trả lời: {q.unanswered}</p>
                       {correctPercent <= 40 && (
                         <p className="text-sm text-red-600 mt-2">
                           ⚠️ This question has a low correct rate. Consider reviewing the content or rephrasing the question.

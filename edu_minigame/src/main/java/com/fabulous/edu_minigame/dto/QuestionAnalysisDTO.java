@@ -15,6 +15,10 @@ import java.util.Map;
 @NoArgsConstructor
 @AllArgsConstructor
 public class QuestionAnalysisDTO {
+    private String contentVersion;
+    private Integer unanswered;
+    private Integer totalParticipants;
+    private boolean legacy;
     private Integer questionIndex;               // Thứ tự câu hỏi (0-indexed)
     private String questionText;                 // Nội dung câu hỏi
     private Double correctRate;                  // Tỷ lệ trả lời đúng (0.0 - 1.0)

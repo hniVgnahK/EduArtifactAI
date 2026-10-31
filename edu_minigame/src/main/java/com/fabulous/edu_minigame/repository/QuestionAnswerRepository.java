@@ -15,6 +15,7 @@ import java.util.UUID;
  */
 @Repository
 public interface QuestionAnswerRepository extends JpaRepository<QuestionAnswer, UUID> {
+    java.util.Optional<QuestionAnswer> findByParticipantScoreIdAndQuestionIndex(UUID participantId,Integer questionIndex);
     
     /**
      * Lấy tất cả câu trả lời cho một artifact cụ thể.

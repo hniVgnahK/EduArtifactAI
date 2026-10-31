@@ -42,16 +42,31 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // Cắt bỏ 7 ký tự đầu ("Bearer ") để lấy ra chuỗi Token nguyên bản
         jwt = authHeader.substring(7);
         // Dùng lớp JwtUtil (đã tạo ở Phần 1) để giải mã lấy tên đăng nhập
-        username = jwtUtil.extractUsername(jwt);
+        try {
+            username = jwtUtil.extractUsername(jwt);
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException ex) {
+            response.setStatus(401);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"success\":false,\"message\":\"Phiên đăng nhập không hợp lệ hoặc đã hết hạn\",\"data\":null,\"timestamp\":\"" + java.time.Instant.now() + "\"}");
+            return;
+        }
 
         // Nếu giải mã thành công và SecurityContextHolder chưa ghi nhận đăng nhập
         if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
 
             // Tìm thông tin user từ database
-            UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
+            UserDetails userDetails;
+            try {
+                userDetails = this.userDetailsService.loadUserByUsername(username);
+            } catch (org.springframework.security.core.userdetails.UsernameNotFoundException ex) {
+                response.setStatus(401);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"success\":false,\"message\":\"Tài khoản không còn hợp lệ\",\"data\":null,\"timestamp\":\""+java.time.Instant.now()+"\"}");
+                return;
+            }
 
             // Kiểm tra xem Token còn hạn và có khớp với user này không
-            if (jwtUtil.isTokenValid(jwt, userDetails)) {
+            if (userDetails.isEnabled() && userDetails.isAccountNonLocked() && jwtUtil.isTokenValid(jwt, userDetails)) {
 
                 // Cấp giấy phép thông hành (AuthenticationToken)
                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(

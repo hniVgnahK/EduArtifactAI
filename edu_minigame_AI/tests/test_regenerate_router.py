@@ -74,7 +74,7 @@ class RegenerateRouterTests(unittest.TestCase):
             response = self._post_speedquiz(json.dumps(questions))
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["question"], "Cau hoi so 9?")
+        self.assertEqual(response.json()["data"]["question"], "Cau hoi so 9?")
         request: SpeedQuizRegenerateRequest = mock_regen.call_args.args[1]
         self.assertEqual(len(request.existing_questions), 3)
         self.assertEqual(request.question_index, 1)
@@ -112,7 +112,7 @@ class RegenerateRouterTests(unittest.TestCase):
             response = self._post_matching(json.dumps(content), index=2)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["term"], "term1")
+        self.assertEqual(response.json()["data"]["term"], "term1")
         request: MatchingPairRegenerateRequest = mock_regen.call_args.args[1]
         self.assertEqual(len(request.existing_pairs), 4)
         self.assertEqual(request.pair_index, 2)

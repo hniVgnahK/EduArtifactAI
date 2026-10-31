@@ -40,7 +40,7 @@ public class UserController {
         UserProfileResponse profile = userService.getUserProfile(userDetails.getUserId());
         
         return ResponseEntity.ok(new ApiResponse<>(
-                HttpStatus.OK.value(),
+                true,
                 "Lay thong tin profile thanh cong",
                 profile,
                 java.time.LocalDateTime.now()
@@ -59,7 +59,7 @@ public class UserController {
         UserProfileResponse updated = userService.updateProfile(userDetails.getUserId(), request);
         
         return ResponseEntity.ok(new ApiResponse<>(
-                HttpStatus.OK.value(),
+                true,
                 "Cap nhat profile thanh cong",
                 updated,
                 java.time.LocalDateTime.now()
@@ -78,7 +78,7 @@ public class UserController {
         userService.changePassword(userDetails.getUserId(), request);
         
         return ResponseEntity.ok(new ApiResponse<Void>(
-                HttpStatus.OK.value(),
+                true,
                 "Doi mat khau thanh cong",
                 null,
                 java.time.LocalDateTime.now()
@@ -96,7 +96,7 @@ public class UserController {
         UserPreferencesResponse preferences = userService.getUserPreferences(userDetails.getUserId());
         
         return ResponseEntity.ok(new ApiResponse<>(
-                HttpStatus.OK.value(),
+                true,
                 "Lay preferences thanh cong",
                 preferences,
                 java.time.LocalDateTime.now()
@@ -115,7 +115,7 @@ public class UserController {
         UserPreferencesResponse updated = userService.updateUserPreferences(userDetails.getUserId(), request);
         
         return ResponseEntity.ok(new ApiResponse<>(
-                HttpStatus.OK.value(),
+                true,
                 "Cap nhat preferences thanh cong",
                 updated,
                 java.time.LocalDateTime.now()

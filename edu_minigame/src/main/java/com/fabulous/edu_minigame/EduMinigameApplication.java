@@ -14,7 +14,11 @@ public class EduMinigameApplication {
 		// application.properties có thể resolve được. ignoreIfMissing() cho phép chạy
 		// được khi deploy production mà không cần file .env (khi đó dùng biến môi trường hệ thống).
 		Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
-		dotenv.entries().forEach(entry -> System.setProperty(entry.getKey(), entry.getValue()));
+		dotenv.entries().forEach(entry -> {
+            if (System.getenv(entry.getKey()) == null && System.getProperty(entry.getKey()) == null) {
+                System.setProperty(entry.getKey(), entry.getValue());
+            }
+        });
 
 		SpringApplication.run(EduMinigameApplication.class, args);
 	}

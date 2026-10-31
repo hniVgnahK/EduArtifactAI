@@ -55,4 +55,7 @@ public interface AnalyticsService {
      * Lấy lịch sử leaderboard theo thời gian
      */
     List<Map<String, Object>> getLeaderboardHistory(String roomCode);
+
+    /** Export one session as UTF-8 CSV. */
+    byte[] exportSessionCsv(String roomCode,String dataset);
 }

@@ -19,7 +19,7 @@ public interface GameArtifactService {
     /**
      * Process lecture file -> Call AI Gemini -> Save GameArtifact.
      */
-    GameArtifact generateGameFromLecture(
+    ArtifactDetailResponse generateGameFromLecture(
             org.springframework.web.multipart.MultipartFile file,
             String title,
             String artifactType,
@@ -43,6 +43,9 @@ public interface GameArtifactService {
      * Update artifact content (manual edit).
      */
     ArtifactDetailResponse updateArtifact(UUID artifactId, UpdateArtifactRequest request);
+
+    /** Validate and render an unsaved draft without changing the stored artifact. */
+    ArtifactDetailResponse previewArtifact(UUID artifactId, UpdateArtifactRequest request);
 
     /**
      * Delete artifact.
