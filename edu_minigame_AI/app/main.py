@@ -49,7 +49,7 @@ import asyncio
 from typing import Callable, Awaitable
 from fastapi.responses import JSONResponse
 from app.schemas.contracts import ApiResponse, HealthData
-from app.services.ai_service import METRICS
+from app.services.ai_service import GEMINI_TIMEOUT_MESSAGE, METRICS, GeminiRequestError
 
 
 @app.middleware("http")
@@ -59,7 +59,12 @@ async def bounded_request(request: Request, call_next: Callable[[Request], Await
         async with asyncio.timeout(120):
             return await call_next(request)
     except TimeoutError:
-        return JSONResponse(status_code=504, content=ApiResponse(success=False, message="Quá thời gian xử lý AI", data=None).model_dump())
+        return JSONResponse(status_code=504, content=ApiResponse(success=False, message=GEMINI_TIMEOUT_MESSAGE, data=None).model_dump())
+
+
+@app.exception_handler(GeminiRequestError)
+async def gemini_error(request: Request, exc: GeminiRequestError) -> JSONResponse:
+    return JSONResponse(status_code=exc.status_code, content=ApiResponse(success=False, message=str(exc), data=None).model_dump())
 
 
 @app.exception_handler(HTTPException)

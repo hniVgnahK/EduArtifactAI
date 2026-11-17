@@ -21,7 +21,7 @@ public class QuestionAnalysisDTO {
     private boolean legacy;
     private Integer questionIndex;               // Thứ tự câu hỏi (0-indexed)
     private String questionText;                 // Nội dung câu hỏi
-    private Double correctRate;                  // Tỷ lệ trả lời đúng (0.0 - 1.0)
+    private Double correctRate;                  // Tỷ lệ đúng (0.0 - 1.0), null khi chưa có câu trả lời
     private Integer totalAnswers;                // Tổng số câu trả lời
     private Map<String, Integer> answerDistribution; // Phân bố câu trả lời theo option
 }

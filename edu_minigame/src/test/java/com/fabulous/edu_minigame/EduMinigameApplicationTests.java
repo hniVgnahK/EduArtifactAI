@@ -13,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.*;
 import java.net.*;
 import java.net.http.*;
+import java.nio.charset.StandardCharsets;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
@@ -40,6 +41,7 @@ class EduMinigameApplicationTests {
         properties.add("app.scheduling.enabled",()->"false");
         properties.add("file.upload-dir",()->"target/test-uploads");
         properties.add("python.api.base-url",()->"http://localhost:1");
+        properties.add("SIGNUP_INVITE_REQUIRED",()->"false");
     }
     @Autowired UserRepository users;
     @Autowired LectureRepository lectures;
@@ -73,6 +75,20 @@ class EduMinigameApplicationTests {
 
     @Test void contextLoads(){assertNotNull(rooms);}
 
+    @Test void openSignupCreatesAnEducatorWithoutAnInvite() throws Exception {
+        Result policy=call("GET","/auth/signup-policy",null,null,null);
+        assertEquals(200,policy.status);
+        assertTrue(policy.data().has("inviteRequired"));
+        assertFalse(policy.data().path("inviteRequired").asBoolean());
+
+        String suffix=UUID.randomUUID().toString();
+        Result signup=call("POST","/auth/register",Map.of(
+                "username","Creator "+suffix,"email",suffix+"@test.local","password","Creator-password-123"),null,null);
+        assertEquals(200,signup.status,signup.body.toString());
+        assertEquals("EDUCATOR",signup.data().path("role").asText());
+        assertFalse(signup.data().path("token").asText().isBlank());
+    }
+
     @Test void quizSnapshotAuthorizationReplayAndExport()throws Exception{
         GameArtifact game=artifact("SPEED_QUIZ",QUIZ);String code=create(game,100);JsonNode player=join(code);
         assertEquals(403,call("PUT","/artifacts/"+game.getId(),Map.of("title","Stolen","contentJson",QUIZ),otherToken,null).status);
@@ -90,6 +106,12 @@ class EduMinigameApplicationTests {
         assertEquals(200,call("POST","/rooms/"+code+"/end",null,teacherToken,null).status);
         assertEquals(409,submit(player,Map.of("submissionId",UUID.randomUUID(),"questionIndex",1,"selectedAnswer",1)).status);
         Result excel=call("GET","/analytics/sessions/"+code+"/export/excel",null,teacherToken,null);assertEquals(200,excel.status,excel.body.toString());byte[] bytes=Base64.getDecoder().decode(excel.data().path("contentBase64").asText());assertEquals('P',bytes[0]);assertEquals('K',bytes[1]);
+        Result lobbyExcel=call("GET","/rooms/"+code+"/export",null,teacherToken,null);
+        assertEquals(200,lobbyExcel.status,lobbyExcel.body.toString());
+        byte[] lobbyBytes=Base64.getDecoder().decode(lobbyExcel.data().path("contentBase64").asText());
+        try (var workbook=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(lobbyBytes))) {
+            assertNotNull(workbook.getSheet("Players"));
+        }
         Result csv=call("GET","/analytics/sessions/"+code+"/export/csv?dataset=players",null,teacherToken,null);assertEquals(200,csv.status);byte[] csvBytes=Base64.getDecoder().decode(csv.data().path("contentBase64").asText());assertEquals((byte)0xEF,csvBytes[0]);
         assertEquals(403,call("GET","/analytics/sessions/"+code+"/questions",null,otherToken,null).status);
         assertEquals(200,call("GET","/analytics/sessions/"+code+"/questions",null,adminToken,null).status);
@@ -147,7 +169,14 @@ class EduMinigameApplicationTests {
         ParticipantScore participant=participants.findById(UUID.fromString(player.path("participantId").asText())).orElseThrow();
         participant.setDeadline(Instant.now().minusSeconds(1));participants.save(participant);state(player);
         Result stats=call("GET","/analytics/sessions/"+code+"/questions",null,teacherToken,null);
-        assertEquals(0,stats.data().get(0).path("totalAnswers").asInt());assertEquals(1,stats.data().get(0).path("unanswered").asInt());
+        JsonNode question=stats.data().get(0);
+        assertEquals(0,question.path("totalAnswers").asInt());
+        assertEquals(1,question.path("unanswered").asInt());
+        assertTrue(question.path("correctRate").isNull());
+        Result csv=call("GET","/analytics/sessions/"+code+"/export/csv?dataset=questions",null,teacherToken,null);
+        assertEquals(200,csv.status,csv.body.toString());
+        byte[] csvBytes=Base64.getDecoder().decode(csv.data().path("contentBase64").asText());
+        assertTrue(new String(csvBytes,StandardCharsets.UTF_8).contains("\"What is TCP?\",\"\",\"0\",\"1\",\"1\",\"false\""));
         call("POST","/rooms/"+code+"/end",null,teacherToken,null);
     }
 

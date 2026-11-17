@@ -11,7 +11,9 @@ import com.fabulous.edu_minigame.service.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.stereotype.Service;
@@ -19,15 +21,18 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import java.io.IOException;
 import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.TimeoutException;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class GameArtifactServiceImpl implements GameArtifactService {
+    private static final String AI_TIMEOUT_MESSAGE = "Dịch vụ AI mất quá nhiều thời gian xử lý. Vui lòng thử lại.";
     private final LectureRepository lectureRepository;
     private final GameArtifactRepository gameArtifactRepository;
     private final UserRepository userRepository;
@@ -170,8 +175,32 @@ public class GameArtifactServiceImpl implements GameArtifactService {
     }
 
     private JsonNode postForm(String url,MultipartBodyBuilder body) {
-        try { return unwrap(webClient.post().uri(url).contentType(MediaType.MULTIPART_FORM_DATA).body(BodyInserters.fromMultipartData(body.build())).retrieve().bodyToMono(String.class).block(Duration.ofSeconds(130))); }
-        catch(Exception ex) { throw new AiServiceException("AI không tạo được nội dung hợp lệ. Vui lòng thử lại.",ex); }
+        try {
+            return unwrap(webClient.post().uri(url).contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(BodyInserters.fromMultipartData(body.build())).retrieve().bodyToMono(String.class)
+                    .timeout(Duration.ofSeconds(130)).block());
+        } catch (Exception ex) {
+            throw aiFailure(ex);
+        }
+    }
+
+    private AiServiceException aiFailure(Exception ex) {
+        if (ex instanceof WebClientResponseException response) {
+            return switch (response.getStatusCode().value()) {
+                case 429 -> new AiServiceException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Dịch vụ AI đã chạm giới hạn yêu cầu. Vui lòng thử lại sau.", ex);
+                case 503 -> new AiServiceException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Dịch vụ AI đang quá tải. Vui lòng thử lại sau ít phút.", ex);
+                case 408, 504 -> new AiServiceException(HttpStatus.GATEWAY_TIMEOUT, AI_TIMEOUT_MESSAGE, ex);
+                default -> new AiServiceException("AI không tạo được nội dung hợp lệ. Vui lòng thử lại.", ex);
+            };
+        }
+        Throwable cause = NestedExceptionUtils.getMostSpecificCause(ex);
+        if (cause instanceof TimeoutException || cause instanceof io.netty.handler.timeout.TimeoutException
+                || cause instanceof io.netty.channel.ConnectTimeoutException) {
+            return new AiServiceException(HttpStatus.GATEWAY_TIMEOUT, AI_TIMEOUT_MESSAGE, ex);
+        }
+        return new AiServiceException("AI không tạo được nội dung hợp lệ. Vui lòng thử lại.", ex);
     }
 
     private JsonNode postJson(String url,Object body) {

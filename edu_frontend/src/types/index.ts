@@ -254,7 +254,7 @@ export interface QuestionAnalysis {
   legacy: boolean;
   questionIndex: number;
   questionText: string;
-  correctRate: number;
+  correctRate: number | null;
   totalAnswers: number;
   answerDistribution: Record<string, number>;
 }

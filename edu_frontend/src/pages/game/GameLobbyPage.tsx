@@ -48,6 +48,7 @@ export default function GameLobbyPage() {
   const [isJoining, setIsJoining] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardType | null>(null);
@@ -300,21 +301,11 @@ export default function GameLobbyPage() {
   };
 
   const handleExportResults = async () => {
-    if (!code || !isHost) return;
+    if (!code || !isHost || isExporting) return;
+    setIsExporting(true);
+    setError('');
     try {
-      const token = localStorage.getItem('eduartifact_token');
-      if (!token) {
-        setError('Can dang nhap de export ket qua');
-        return;
-      }
-      const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
-      const response = await fetch(`${apiBase}/rooms/${code}/export`, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) throw new Error('Export that bai');
-
-      const blob = await response.blob();
+      const blob = await apiService.exportRoomResults(code);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -324,7 +315,9 @@ export default function GameLobbyPage() {
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Khong the export ket qua');
+      setError(err instanceof Error ? err.message : 'Không thể xuất kết quả. Vui lòng thử lại.');
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -602,10 +595,12 @@ export default function GameLobbyPage() {
             {isHost && (room.status === 'PLAYING' || roomFinished) && (
               <button
                 onClick={handleExportResults}
-                className="w-full py-unit-sm px-unit-md bg-surface-container-lowest border-2 border-outline-variant text-on-surface rounded-xl font-rubik text-label-lg hover:bg-surface-container transition-colors flex items-center justify-center gap-unit-xs"
+                disabled={isExporting}
+                aria-busy={isExporting}
+                className="w-full py-unit-sm px-unit-md bg-surface-container-lowest border-2 border-outline-variant text-on-surface rounded-xl font-rubik text-label-lg hover:bg-surface-container transition-colors flex items-center justify-center gap-unit-xs disabled:opacity-50"
               >
                 <span className="material-symbols-outlined text-[20px]">download</span>
-                Export kết quả (Excel)
+                {isExporting ? 'Đang xuất Excel…' : 'Xuất kết quả (Excel)'}
               </button>
             )}
           </div>
@@ -668,7 +663,7 @@ export default function GameLobbyPage() {
               <div className="w-3 h-3 bg-primary rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
             </div>
             <p className="font-rubik text-headline-sm text-on-surface">
-              Đang chờ giáo viên bắt đầu trò chơi...
+              Đang chờ người tạo trò chơi bắt đầu…
             </p>
           </div>
         )}

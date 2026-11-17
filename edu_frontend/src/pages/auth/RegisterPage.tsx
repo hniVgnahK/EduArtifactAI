@@ -1,8 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-
-const requiresInviteCode = import.meta.env.VITE_STAGING_INVITE_REQUIRED === 'true';
+import { apiService } from '../../services/api';
 
 export default function RegisterPage() {
   const [username, setUsername] = useState('');
@@ -10,14 +9,27 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [inviteCode, setInviteCode] = useState('');
+  const [inviteRequired, setInviteRequired] = useState<boolean | null>(null);
+  const [policyLoadFailed, setPolicyLoadFailed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { register } = useAuth();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    let active = true;
+    apiService.getSignupPolicy().then((required) => {
+      if (active) setInviteRequired(required);
+    }).catch(() => {
+      if (active) setPolicyLoadFailed(true);
+    });
+    return () => { active = false; };
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inviteRequired === null || isLoading) return;
     setError('');
 
     if (password !== confirmPassword) {
@@ -33,7 +45,7 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      await register(username, email, password, requiresInviteCode ? inviteCode : undefined);
+      await register(username, email, password, inviteRequired ? inviteCode : undefined);
       navigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đăng ký thất bại');
@@ -64,7 +76,7 @@ export default function RegisterPage() {
             Tạo tài khoản mới
           </h1>
           <p className="text-gray-600">
-            Bắt đầu tạo mini-game tương tác trong vài phút
+            Tạo tài khoản Người tạo trò chơi để thiết kế minigame và mở phòng chơi.
           </p>
         </div>
 
@@ -97,6 +109,11 @@ export default function RegisterPage() {
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-5">
+            {policyLoadFailed && (
+              <p role="alert" className="text-sm text-red-700">
+                Không tải được cấu hình đăng ký. Vui lòng tải lại trang để thử lại.
+              </p>
+            )}
             {error && (
               <div className="bg-red-50 border-2 border-red-500 text-red-700 px-4 py-3 rounded-xl text-sm">
                 {error}
@@ -182,7 +199,7 @@ export default function RegisterPage() {
               />
             </div>
 
-            {requiresInviteCode && (
+            {inviteRequired && (
               <div>
                 <label htmlFor="inviteCode" className="block text-sm font-semibold text-gray-900 mb-2">
                   Mã mời kiểm thử
@@ -202,10 +219,10 @@ export default function RegisterPage() {
             {/* Submit button */}
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || inviteRequired === null}
               className="w-full py-3 bg-primary-600 text-white rounded-xl font-bold text-base hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg"
             >
-              {isLoading ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
+              {isLoading ? 'Đang tạo tài khoản…' : inviteRequired === null && !policyLoadFailed ? 'Đang tải cấu hình…' : 'Tạo tài khoản'}
             </button>
 
             {/* Terms note */}

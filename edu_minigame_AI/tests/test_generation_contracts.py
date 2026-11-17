@@ -2,11 +2,14 @@
 import io
 import json
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 import pymupdf
 from fastapi import UploadFile
 from fastapi.testclient import TestClient
+from google.genai import errors
+from httpx import ReadTimeout
 from pptx import Presentation
 from app.main import app
 from app.services.document_service import extract_text_from_file
@@ -92,6 +95,27 @@ class StructuredGenerationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class EnvelopeTests(unittest.TestCase):
+    def test_gemini_failures_reach_generation_and_regeneration_clients(self) -> None:
+        old_question = {"question": "What is UDP?", "options": ["A", "B", "C", "D"], "answer_index": 0}
+        cases = [
+            ("/api/ai/generate", {}, errors.ServerError(503, {"message": "internal detail"}), 503, "quá tải"),
+            ("/api/ai/generate", {}, errors.ClientError(429, {"message": "internal detail"}), 429, "giới hạn"),
+            ("/api/ai/speedquiz/regenerate", {"question_index": 0, "existing_questions_json": json.dumps([old_question])},
+             ReadTimeout("internal detail"), 504, "quá nhiều thời gian"),
+        ]
+        with TestClient(app) as client, patch("app.routers.ai_router.extract_text_from_file", return_value="[PAGE 1]\nTCP and UDP"):
+            for endpoint, form, error, status, message in cases:
+                with self.subTest(status=status, endpoint=endpoint):
+                    generate = AsyncMock(side_effect=error)
+                    ai_client = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content=generate)))
+                    with patch("app.services.ai_service._get_client", return_value=ai_client):
+                        response = client.post(endpoint, data=form, files={"file": ("lecture.pdf", b"PDF")})
+                    self.assertEqual(status, response.status_code)
+                    self.assertEqual(2, generate.await_count)
+                    self.assertFalse(response.json()["success"])
+                    self.assertIn(message, response.json()["message"])
+                    self.assertNotIn("internal detail", response.json()["message"])
+
     def test_matching_route_accepts_title_from_response_envelope(self) -> None:
         models = FakeModels({
             "title": "Network protocols",

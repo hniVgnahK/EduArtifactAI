@@ -4,10 +4,13 @@ import com.fabulous.edu_minigame.dto.Request.AuthRequest;
 import com.fabulous.edu_minigame.dto.Request.RegisterRequest;
 import com.fabulous.edu_minigame.dto.Response.ApiResponse;
 import com.fabulous.edu_minigame.dto.Response.AuthResponse;
+import com.fabulous.edu_minigame.security.StagingSignup;
 import com.fabulous.edu_minigame.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,6 +21,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AuthController {
     private final AuthService authService;
+    private final StagingSignup stagingSignup;
+
+    @GetMapping("/signup-policy")
+    public ResponseEntity<ApiResponse<SignupPolicy>> signupPolicy() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success("Cấu hình đăng ký", new SignupPolicy(stagingSignup.isInviteRequired())));
+    }
+
+    public record SignupPolicy(boolean inviteRequired) {}
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody AuthRequest request) {

@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StagingSignupTest {
     @Test
@@ -14,6 +16,7 @@ class StagingSignupTest {
         environment.setActiveProfiles("staging");
         StagingSignup signup = new StagingSignup(environment);
 
+        assertTrue(signup.isInviteRequired());
         assertThrows(ForbiddenException.class, () -> signup.verify(null));
         assertThrows(ForbiddenException.class, () -> signup.verify("wrong"));
         assertDoesNotThrow(() -> signup.verify("demo-invite"));
@@ -31,6 +34,17 @@ class StagingSignupTest {
     void localRegistrationDoesNotRequireAnInvite() {
         StagingSignup signup = new StagingSignup(new MockEnvironment());
 
+        assertFalse(signup.isInviteRequired());
+        assertDoesNotThrow(() -> signup.verify(null));
+    }
+
+    @Test
+    void stagingCanExplicitlyEnableOpenRegistration() {
+        MockEnvironment environment = new MockEnvironment().withProperty("SIGNUP_INVITE_REQUIRED", "false");
+        environment.setActiveProfiles("staging");
+        StagingSignup signup = new StagingSignup(environment);
+
+        assertFalse(signup.isInviteRequired());
         assertDoesNotThrow(() -> signup.verify(null));
     }
 }

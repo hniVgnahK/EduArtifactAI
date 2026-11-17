@@ -9,12 +9,15 @@ import com.fabulous.edu_minigame.dto.Request.UpdateArtifactRequest;
 import com.fabulous.edu_minigame.dto.Response.ArtifactDetailResponse;
 import com.fabulous.edu_minigame.entity.GameArtifact;
 import com.fabulous.edu_minigame.entity.Lecture;
+import com.fabulous.edu_minigame.exception.AiServiceException;
 import com.fabulous.edu_minigame.repository.GameArtifactRepository;
 import com.fabulous.edu_minigame.repository.LectureRepository;
 import com.fabulous.edu_minigame.repository.UserRepository;
 import com.fabulous.edu_minigame.service.impl.GameArtifactServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -28,6 +31,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -60,6 +65,22 @@ class GameArtifactServiceImplCrosswordTest {
         verify(context.artifactRepository(), never()).save(any(GameArtifact.class));
     }
 
+    @ParameterizedTest
+    @CsvSource({"429, giới hạn", "503, quá tải", "504, quá nhiều thời gian"})
+    void regeneratePreservesActionableAiFailures(int status, String message) throws Exception {
+        TestContext context = createContext(HttpStatus.valueOf(status));
+        Path lectureFile = Files.writeString(tempDir.resolve("lecture.pdf"), "lecture");
+        when(context.artifactRepository().findById(context.artifactId()))
+                .thenReturn(Optional.of(createArtifact(context.artifactId(), lectureFile)));
+
+        AiServiceException error = assertThrows(AiServiceException.class, () ->
+                context.service().regenerateSingleQuestion(context.artifactId(), 0, regenerateRequest()));
+
+        assertEquals(status, error.getStatus().value());
+        assertTrue(error.getMessage().contains(message));
+        verify(context.artifactRepository(), never()).save(any(GameArtifact.class));
+    }
+
     @Test
     void updateCrosswordSavesOnlyRebuiltContent() throws Exception {
         TestContext context = createContext();
@@ -80,10 +101,14 @@ class GameArtifactServiceImplCrosswordTest {
     }
 
     private TestContext createContext() {
+        return createContext(HttpStatus.OK);
+    }
+
+    private TestContext createContext(HttpStatus status) {
         GameArtifactRepository artifactRepository = mock(GameArtifactRepository.class);
         ObjectMapper objectMapper = new ObjectMapper();
         WebClient webClient = WebClient.builder().exchangeFunction(request -> Mono.just(
-                ClientResponse.create(HttpStatus.OK)
+                ClientResponse.create(status)
                         .header("Content-Type", "application/json")
                         .body(PREVIEW_JSON)
                         .build())).build();

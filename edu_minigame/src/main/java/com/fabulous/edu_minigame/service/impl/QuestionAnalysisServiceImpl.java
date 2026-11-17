@@ -35,7 +35,7 @@ public class QuestionAnalysisServiceImpl implements QuestionAnalysisService {
                     Map<String,Integer> distribution=new TreeMap<>();
                     if(type.equals("SPEED_QUIZ"))selected.stream().filter(a->a.getSelectedAnswer()!=null).forEach(a->distribution.merge(a.getSelectedAnswer().toString(),1,Integer::sum));
                     String text=item.path(type.equals("SPEED_QUIZ")?"question":type.equals("MATCHING_PAIR")?"term":"clue").asText();
-                    result.add(QuestionAnalysisDTO.builder().questionIndex(itemIndex).questionText(text).contentVersion(version.getKey()).legacy(legacy).totalParticipants(players.size()).unanswered(Math.max(0,players.size()-selected.size())).totalAnswers(selected.size()).correctRate(selected.isEmpty()?0:(double)correct/selected.size()).answerDistribution(distribution).build());
+                    result.add(QuestionAnalysisDTO.builder().questionIndex(itemIndex).questionText(text).contentVersion(version.getKey()).legacy(legacy).totalParticipants(players.size()).unanswered(Math.max(0,players.size()-selected.size())).totalAnswers(selected.size()).correctRate(selected.isEmpty()?null:(double)correct/selected.size()).answerDistribution(distribution).build());
                 }
             }catch(com.fasterxml.jackson.core.JsonProcessingException ex){throw new IllegalArgumentException("Dữ liệu lịch sử không đọc được",ex);}
         }

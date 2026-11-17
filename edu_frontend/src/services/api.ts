@@ -27,6 +27,7 @@ import type {
 import { getLogoutCallback } from '../context/AuthContext';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+const AI_REQUEST_TIMEOUT_MS = 140_000;
 
 // Global toast callback - will be set by ToastContext
 let showToastCallback: ((message: string, type?: 'success' | 'error' | 'info' | 'warning') => void) | null = null;
@@ -60,7 +61,7 @@ class ApiService {
     // Add request interceptor for auth token
     this.client.interceptors.request.use((config) => {
       if (this.token && !config.headers['X-Participant-Token']) {
-        config.headers.Authorization = `Bearer ${this.token}`;
+        config.headers.set('Authorization', `Bearer ${this.token}`, false);
       }
       // ✅ Ensure ngrok bypass header is always present
       config.headers['ngrok-skip-browser-warning'] = 'true';
@@ -89,7 +90,11 @@ class ApiService {
           window.location.href = '/login';
         }
 
-        const message = error.response?.data?.message || error.message || 'An error occurred';
+        const aiTimedOut = error.config?.timeout === AI_REQUEST_TIMEOUT_MS
+          && (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT' || error.response?.status === 504);
+        const message = error.response?.data?.message || (aiTimedOut
+          ? 'Đã quá thời gian chờ xử lý trò chơi. Vui lòng thử lại.'
+          : error.message || 'An error occurred');
         console.error('API Error:', message);
         return Promise.reject(new ApiError(message, error.response?.status || 0));
       }
@@ -101,6 +106,13 @@ class ApiService {
   }
 
   // ============ Auth APIs ============
+  async getSignupPolicy(): Promise<boolean> {
+    const response = await this.client.get<ApiResponse<{ inviteRequired: boolean }>>('/auth/signup-policy', {
+      headers: { Authorization: false },
+    });
+    return response.data.data.inviteRequired;
+  }
+
   async login(email: string, password: string): Promise<ApiResponse<AuthResponse>> {
     const response = await this.client.post<ApiResponse<AuthResponse>>('/auth/login', {
       email,
@@ -143,7 +155,7 @@ class ApiService {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
-        timeout: 140000,
+        timeout: AI_REQUEST_TIMEOUT_MS,
       }
     );
     return response.data;
@@ -164,7 +176,7 @@ class ApiService {
   }
 
   async previewArtifact(id: string, title: string, contentJson: string, crossword?: CrosswordDraft): Promise<GameArtifact> {
-    return (await this.client.post<ApiResponse<GameArtifact>>(`/artifacts/${id}/preview`, { title, contentJson, crossword }, { timeout: 140000 })).data.data;
+    return (await this.client.post<ApiResponse<GameArtifact>>(`/artifacts/${id}/preview`, { title, contentJson, crossword }, { timeout: AI_REQUEST_TIMEOUT_MS })).data.data;
   }
 
   async deleteArtifact(id: string): Promise<ApiResponse<void>> {
@@ -180,12 +192,17 @@ class ApiService {
   ): Promise<ApiResponse<GameArtifact>> {
     const response = await this.client.post<ApiResponse<GameArtifact>>(
       `/artifacts/${id}/regenerate/${questionIndex}`,
-      request
+      request,
+      { timeout: AI_REQUEST_TIMEOUT_MS }
     );
     return response.data;
   }
 
   // ============ Game Room APIs ============
+  async exportRoomResults(code: string): Promise<Blob> {
+    return this.file(`/rooms/${code}/export`);
+  }
+
   async createRoom(request: CreateRoomRequest): Promise<ApiResponse<GameRoom>> {
     const response = await this.client.post<ApiResponse<GameRoom>>('/rooms', request);
     return response.data;

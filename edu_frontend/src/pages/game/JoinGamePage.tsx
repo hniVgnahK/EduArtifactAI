@@ -92,7 +92,7 @@ export default function JoinGamePage() {
         {/* Info section */}
         <div className="mt-16 text-center max-w-2xl">
           <p className="text-gray-600 mb-6">
-            Giáo viên sẽ cung cấp mã PIN 6 ký tự (chữ hoặc số) để bạn tham gia
+            Người tạo trò chơi sẽ cung cấp mã PIN 6 ký tự (chữ hoặc số) để bạn tham gia
           </p>
           <div className="flex flex-wrap justify-center gap-4 text-sm text-gray-500">
             <div className="flex items-center gap-2">

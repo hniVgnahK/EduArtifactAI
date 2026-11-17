@@ -563,34 +563,30 @@ export default function AnalyticsPage() {
             ) : (
               <div className="space-y-4">
                 {questionAnalysis.map((q) => {
-                  const correctPercent = q.correctRate * 100;
-                  const bgColor = correctPercent >= 70 
-                    ? 'bg-green-50 border-green-300' 
-                    : correctPercent >= 41 
-                    ? 'bg-yellow-50 border-yellow-300' 
-                    : 'bg-red-50 border-red-300';
+                  const correctPercent = q.totalAnswers > 0 && q.correctRate != null ? q.correctRate * 100 : null;
+                  const [cardColor, badgeColor] = correctPercent === null
+                    ? ['bg-gray-50 border-gray-200', 'bg-gray-100 text-gray-700']
+                    : correctPercent >= 70
+                    ? ['bg-green-50 border-green-300', 'bg-green-100 text-green-800']
+                    : correctPercent >= 41
+                    ? ['bg-yellow-50 border-yellow-300', 'bg-yellow-100 text-yellow-800']
+                    : ['bg-red-50 border-red-300', 'bg-red-100 text-red-800'];
                   
                   return (
                     <div
                       key={`${q.contentVersion}-${q.questionIndex}`}
-                      className={`border rounded-lg p-4 ${bgColor}`}
+                      className={`border rounded-lg p-4 ${cardColor}`}
                     >
                       <div className="flex justify-between items-start mb-2">
                         <p className="font-medium text-gray-900">
                           Question {q.questionIndex + 1}: {q.questionText}
                         </p>
-                        <span className={`px-3 py-1 rounded text-sm font-medium ${
-                          correctPercent >= 70
-                            ? 'bg-green-100 text-green-800'
-                            : correctPercent >= 41
-                            ? 'bg-yellow-100 text-yellow-800'
-                            : 'bg-red-100 text-red-800'
-                        }`}>
-                          {correctPercent.toFixed(1)}% đúng trên số đã trả lời
+                        <span className={`px-3 py-1 rounded text-sm font-medium ${badgeColor}`}>
+                          {correctPercent === null ? 'Chưa có câu trả lời' : `${correctPercent.toFixed(1)}% đúng trên số đã trả lời`}
                         </span>
                       </div>
                       <p className="text-sm text-gray-600">Đã trả lời: {q.totalAnswers} / {q.totalParticipants} · Chưa trả lời: {q.unanswered}</p>
-                      {correctPercent <= 40 && (
+                      {correctPercent !== null && correctPercent <= 40 && (
                         <p className="text-sm text-red-600 mt-2">
                           ⚠️ This question has a low correct rate. Consider reviewing the content or rephrasing the question.
                         </p>

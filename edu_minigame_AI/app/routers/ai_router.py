@@ -19,6 +19,7 @@ from app.schemas.ai_schemas import (
     MatchingPair,
 )
 from app.services.ai_service import (
+    GeminiRequestError,
     generate_minigame_from_text,
     generate_matching_game_from_text,
     generate_crossword_from_text,
@@ -92,6 +93,8 @@ async def generate_artifact(
         )
         return ApiResponse(message="Tạo game thành công", data=AIMinigameResponse(**ai_result))
 
+    except GeminiRequestError:
+        raise
     except ValueError as ve:
         logger.warning("Validation loi: %s", ve)
         raise HTTPException(status_code=400, detail=str(ve))
@@ -136,6 +139,8 @@ async def generate_matching_artifact(
         )
         return ApiResponse(message="Tạo game thành công", data=AIMinigameResponse(**ai_result))
 
+    except GeminiRequestError:
+        raise
     except ValueError as ve:
         logger.warning("Validation loi: %s", ve)
         raise HTTPException(status_code=400, detail=str(ve))
@@ -191,6 +196,8 @@ async def generate_crossword_artifact(
         )
         return ApiResponse(message="Tạo game thành công", data=AIMinigameResponse(**ai_result))
 
+    except GeminiRequestError:
+        raise
     except ValueError as ve:
         logger.warning("Validation loi: %s", ve)
         raise HTTPException(status_code=400, detail=str(ve))
@@ -240,6 +247,8 @@ async def regenerate_crossword_artifact(
             data=preview,
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
+    except GeminiRequestError:
+        raise
     except (ValidationError, ValueError) as exc:
         logger.warning("Regenerate Crossword khong hop le: %s", exc)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -289,6 +298,8 @@ async def regenerate_speedquiz_question_endpoint(
         question = await regenerate_speedquiz_question(text_content, request)
         return ApiResponse(message="Sinh lại thành công", data=question)
         
+    except GeminiRequestError:
+        raise
     except (ValidationError, ValueError) as exc:
         logger.warning("Regenerate Speed Quiz khong hop le: %s", exc)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -338,6 +349,8 @@ async def regenerate_matching_pair_endpoint(
         pair = await regenerate_matching_pair(text_content, request)
         return ApiResponse(message="Sinh lại thành công", data=pair)
         
+    except GeminiRequestError:
+        raise
     except (ValidationError, ValueError) as exc:
         logger.warning("Regenerate Matching Pair khong hop le: %s", exc)
         raise HTTPException(status_code=400, detail=str(exc)) from exc

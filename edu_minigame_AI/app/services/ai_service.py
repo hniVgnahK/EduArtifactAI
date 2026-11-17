@@ -7,8 +7,9 @@ import re
 import time
 import unicodedata
 from typing import Callable, TypeVar
+from httpx import TimeoutException
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 from pydantic import BaseModel
 from app.schemas.ai_schemas import (
     AIQuestion, MatchingPair, CrosswordDraftEntry, CrosswordPreviewData,
@@ -22,6 +23,13 @@ logger = logging.getLogger(__name__)
 _client: genai.Client | None = None
 METRICS: dict[str, float] = {"requests": 0, "failures": 0, "totalMs": 0}
 M = TypeVar("M", bound=BaseModel)
+GEMINI_TIMEOUT_MESSAGE = "Dịch vụ AI mất quá nhiều thời gian xử lý. Vui lòng thử lại."
+
+
+class GeminiRequestError(Exception):
+    def __init__(self, status_code: int, message: str) -> None:
+        super().__init__(message)
+        self.status_code = status_code
 
 
 def _get_client() -> genai.Client:
@@ -84,9 +92,16 @@ async def _structured(prompt: str, schema: type[M], check: Callable[[M], None] |
                     logger.warning("Retry generation schema=%s reason=%s", schema.__name__, type(exc).__name__)
                     await asyncio.sleep(2 if code == 429 else 0.25)
         raise TimeoutError("AI generation timeout")
-    except Exception:
+    except Exception as exc:
         METRICS["failures"] += 1
         logger.warning("Generation failed schema=%s", schema.__name__)
+        code = exc.code if isinstance(exc, errors.APIError) else None
+        if isinstance(exc, (TimeoutError, TimeoutException)) or code in {408, 504}:
+            raise GeminiRequestError(504, GEMINI_TIMEOUT_MESSAGE) from exc
+        if code == 429:
+            raise GeminiRequestError(429, "Dịch vụ AI đã chạm giới hạn yêu cầu. Vui lòng thử lại sau.") from exc
+        if code == 503:
+            raise GeminiRequestError(503, "Dịch vụ AI đang quá tải. Vui lòng thử lại sau ít phút.") from exc
         raise
     finally:
         elapsed = (time.monotonic() - started) * 1000

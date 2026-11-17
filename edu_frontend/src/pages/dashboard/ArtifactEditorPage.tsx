@@ -552,7 +552,7 @@ export default function ArtifactEditorPage() {
       </main>
 
       {/* Create Room Modal */}
-      {playingPreview && <div className="fixed inset-0 z-50 overflow-y-auto bg-surface"><GameSession key={JSON.stringify(playingPreview)} roomCode="PREVIEW" participantId="preview" playerName="Giáo viên" onExit={() => setPlayingPreview(null)} preview={playingPreview} /></div>}
+      {playingPreview && <div className="fixed inset-0 z-50 overflow-y-auto bg-surface"><GameSession key={JSON.stringify(playingPreview)} roomCode="PREVIEW" participantId="preview" playerName="Người tạo trò chơi" onExit={() => setPlayingPreview(null)} preview={playingPreview} /></div>}
       <CreateRoomModal
         isOpen={showCreateRoomModal}
         onClose={() => setShowCreateRoomModal(false)}

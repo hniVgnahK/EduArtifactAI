@@ -47,8 +47,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AiServiceException.class)
     public ResponseEntity<ApiResponse<Object>> handleAi(AiServiceException ex) {
-        log.error("AI service failed", ex);
-        return ResponseEntity.status(502).body(ApiResponse.error(502, ex.getMessage()));
+        HttpStatus status = ex.getStatus();
+        if (status == HttpStatus.BAD_GATEWAY) {
+            log.error("AI service failed", ex);
+        } else {
+            log.warn("AI request failed with status {}", status.value());
+        }
+        return ResponseEntity.status(status).body(ApiResponse.error(status.value(), ex.getMessage()));
     }
     /**
      * Bat loi du lieu khong hop le do chung ta chu dong nem ra (vd: trung email, sai dinh dang).
