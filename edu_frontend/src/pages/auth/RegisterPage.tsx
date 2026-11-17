@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
+const requiresInviteCode = import.meta.env.VITE_STAGING_INVITE_REQUIRED === 'true';
+
 export default function RegisterPage() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -30,7 +33,7 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      await register(username, email, password);
+      await register(username, email, password, requiresInviteCode ? inviteCode : undefined);
       navigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đăng ký thất bại');
@@ -178,6 +181,23 @@ export default function RegisterPage() {
                 required
               />
             </div>
+
+            {requiresInviteCode && (
+              <div>
+                <label htmlFor="inviteCode" className="block text-sm font-semibold text-gray-900 mb-2">
+                  Mã mời kiểm thử
+                </label>
+                <input
+                  id="inviteCode"
+                  type="password"
+                  value={inviteCode}
+                  onChange={(event) => setInviteCode(event.target.value)}
+                  className="w-full px-4 py-3 bg-white border-2 border-gray-300 rounded-xl text-gray-900 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/20 outline-none transition-all"
+                  autoComplete="off"
+                  required
+                />
+              </div>
+            )}
 
             {/* Submit button */}
             <button

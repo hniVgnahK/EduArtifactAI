@@ -8,6 +8,7 @@ import com.fabulous.edu_minigame.entity.User;
 import com.fabulous.edu_minigame.repository.UserRepository;
 import com.fabulous.edu_minigame.security.CustomUserDetails;
 import com.fabulous.edu_minigame.security.JwtUtil;
+import com.fabulous.edu_minigame.security.StagingSignup;
 import com.fabulous.edu_minigame.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,9 +31,11 @@ public class AuthServiceImpl implements AuthService {
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final StagingSignup stagingSignup;
 
     @Override
     public AuthResponse register(RegisterRequest request) {
+        stagingSignup.verify(request.getInviteCode());
         if (userRepository.existsByEmail(request.getEmail())) {
             log.warn("Dang ky that bai - email da ton tai: {}", request.getEmail());
             throw new IllegalArgumentException("Email da duoc su dung!");

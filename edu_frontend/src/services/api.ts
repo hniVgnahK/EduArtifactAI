@@ -112,12 +112,14 @@ class ApiService {
   async register(
     username: string,
     email: string,
-    password: string
+    password: string,
+    inviteCode?: string
   ): Promise<ApiResponse<AuthResponse>> {
     const response = await this.client.post<ApiResponse<AuthResponse>>('/auth/register', {
       username,
       email,
       password,
+      inviteCode,
     });
     return response.data;
   }

@@ -104,6 +104,7 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
+                                "/actuator/health",
                                 "/error"
                         ).permitAll()
                         // Tất cả các request khác phải có Token hợp lệ

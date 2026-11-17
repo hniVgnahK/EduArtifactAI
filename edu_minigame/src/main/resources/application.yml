@@ -23,13 +23,22 @@ file:
   upload-dir: ${UPLOAD_DIR:./uploads}
 app:
   allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
 python:
   api:
-    base-url: ${PYTHON_BASE_URL:http://localhost:8000}
-    url: ${PYTHON_API_URL:http://localhost:8000/api/ai/generate}
-    matching-url: ${PYTHON_MATCHING_API_URL:http://localhost:8000/api/ai/generate/matching}
-    crossword-url: ${PYTHON_CROSSWORD_API_URL:http://localhost:8000/api/ai/generate/crossword}
-    crossword-rebuild-url: ${PYTHON_CROSSWORD_REBUILD_URL:http://localhost:8000/api/ai/crossword/rebuild}
-    crossword-regenerate-url: ${PYTHON_CROSSWORD_REGENERATE_URL:http://localhost:8000/api/ai/crossword/regenerate}
-    speedquiz-regenerate-url: ${PYTHON_SPEEDQUIZ_REGENERATE_URL:http://localhost:8000/api/ai/speedquiz/regenerate}
-    matching-regenerate-url: ${PYTHON_MATCHING_REGENERATE_URL:http://localhost:8000/api/ai/matching/regenerate}
+    base-url: ${PYTHON_BASE_URL:http://${PYTHON_HOSTPORT:localhost:8000}}
+    url: ${PYTHON_API_URL:${python.api.base-url}/api/ai/generate}
+    matching-url: ${PYTHON_MATCHING_API_URL:${python.api.base-url}/api/ai/generate/matching}
+    crossword-url: ${PYTHON_CROSSWORD_API_URL:${python.api.base-url}/api/ai/generate/crossword}
+    crossword-rebuild-url: ${PYTHON_CROSSWORD_REBUILD_URL:${python.api.base-url}/api/ai/crossword/rebuild}
+    crossword-regenerate-url: ${PYTHON_CROSSWORD_REGENERATE_URL:${python.api.base-url}/api/ai/crossword/regenerate}
+    speedquiz-regenerate-url: ${PYTHON_SPEEDQUIZ_REGENERATE_URL:${python.api.base-url}/api/ai/speedquiz/regenerate}
+    matching-regenerate-url: ${PYTHON_MATCHING_REGENERATE_URL:${python.api.base-url}/api/ai/matching/regenerate}
