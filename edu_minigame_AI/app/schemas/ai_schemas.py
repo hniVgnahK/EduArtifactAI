@@ -72,6 +72,8 @@ class AIMinigameResponse(BaseModel):
             if not questions:
                 raise ValueError("Danh sách câu hỏi không được rỗng")
         elif self.artifactType == "MATCHING_PAIR":
+            if isinstance(content, dict):
+                content = {"title": self.title, **content}
             AIMatchingGameResponse.model_validate(content)
         elif self.artifactType == "CROSSWORD":
             CrosswordPreviewData.model_validate(content)

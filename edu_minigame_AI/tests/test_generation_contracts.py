@@ -92,6 +92,31 @@ class StructuredGenerationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class EnvelopeTests(unittest.TestCase):
+    def test_matching_route_accepts_title_from_response_envelope(self) -> None:
+        models = FakeModels({
+            "title": "Network protocols",
+            "pairs": [
+                {"id": 1, "term": "TCP", "definition": "Reliable delivery", "source_refs": [1]},
+                {"id": 2, "term": "UDP", "definition": "Connectionless datagrams", "source_refs": [1]},
+            ],
+        })
+        ai_client = type("Client", (), {"aio": type("Aio", (), {"models": models})()})()
+        with pymupdf.open() as document:
+            document.new_page().insert_text((40, 40), "TCP is reliable. UDP sends datagrams.")
+            lecture = document.tobytes()
+
+        with TestClient(app) as client, patch("app.services.ai_service._get_client", return_value=ai_client):
+            response = client.post(
+                "/api/ai/generate/matching",
+                data={"num_pairs": 2},
+                files={"file": ("lecture.pdf", lecture, "application/pdf")},
+            )
+
+        self.assertEqual(200, response.status_code)
+        data = response.json()["data"]
+        self.assertEqual("Network protocols", data["title"])
+        self.assertEqual(["TCP", "UDP"], [pair["term"] for pair in json.loads(data["contentJson"])["pairs"]])
+
     def test_health_and_errors_share_the_same_envelope(self) -> None:
         with TestClient(app) as client:
             for response in (client.get("/"), client.get("/does-not-exist"), client.post("/api/ai/generate")):
