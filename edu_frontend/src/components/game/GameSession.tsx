@@ -100,6 +100,7 @@ export default function GameSession({ roomCode, participantId, playerName, onExi
   const duration = state.content.timePerQuestion || state.content.durationSeconds || 300;
   const seconds = state.deadline ? Math.max(0, Math.min(duration, Math.ceil((Date.parse(state.deadline) - now - offset) / 1000))) : 0;
   const disabled = fatal || busy || !!pending || seconds <= 0 || state.roomStatus !== 'PLAYING';
+  const finished = state.completed || state.roomStatus === 'FINISHED';
   return <div className={`${preview ? '' : 'min-h-screen'} bg-surface px-3 py-6 text-on-surface sm:px-6`}>
     <div className="mx-auto max-w-5xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -108,12 +109,12 @@ export default function GameSession({ roomCode, participantId, playerName, onExi
       </header>
       {error && <div role="alert" className="rounded-xl bg-error-container p-4 text-error">{error}{pending && <button disabled={busy} onClick={() => void submit(pending)} className="ml-3 font-bold underline">Gửi lại câu trả lời</button>}</div>}
       {state.lastCorrect !== null && !error && <p aria-live="polite" className={state.lastCorrect ? 'font-bold text-tertiary' : 'font-bold text-error'}>{state.lastCorrect ? 'Chính xác!' : 'Chưa chính xác'}</p>}
-      {state.completed || state.roomStatus === 'FINISHED' ? <section className="rounded-3xl bg-surface-container-lowest p-6 text-center"><h2 className="mb-3 font-rubik text-headline-md">Đã hoàn thành</h2><p className="mb-5">Kết quả: {state.score} điểm</p>{leaderboard && <Leaderboard leaderboard={leaderboard} currentParticipantName={playerName} currentParticipantId={participantId} />}</section> : <div className="rounded-3xl bg-surface-container-lowest p-4 sm:p-6">
+      {finished ? <section className="rounded-3xl bg-surface-container-lowest p-6 text-center"><h2 className="mb-3 font-rubik text-headline-md">Đã hoàn thành</h2><p className="mb-5">Kết quả: {state.score} điểm</p>{leaderboard && <Leaderboard leaderboard={leaderboard} currentParticipantName={playerName} currentParticipantId={participantId} />}</section> : <div className="rounded-3xl bg-surface-container-lowest p-4 sm:p-6">
         <p className="mb-4 text-sm text-on-surface-variant">{state.artifactType === 'SPEED_QUIZ' ? `Câu ${Math.min(state.currentIndex + 1, state.totalItems)}/${state.totalItems}` : `${state.totalItems} mục`}</p>
         <GameBoards type={state.artifactType} content={state.content} disabled={disabled} cells={cells} onCells={updateCells} onAnswer={submit} />
         {state.artifactType === 'CROSSWORD' && <p aria-live="polite" className="mt-3 text-sm text-on-surface-variant">{draftStatus}</p>}
       </div>}
-      <button onClick={onExit} className="font-jakarta text-sm text-primary underline">{preview ? 'Đóng chơi thử' : 'Rời trò chơi'}</button>
+      <button onClick={onExit} className="font-jakarta text-sm text-primary underline">{preview ? 'Đóng chơi thử' : finished ? 'Về trang nhập PIN' : 'Rời trò chơi'}</button>
     </div>
   </div>;
 }

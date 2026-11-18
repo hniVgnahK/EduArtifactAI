@@ -1,6 +1,6 @@
 import { getParticipant, saveParticipant, clearParticipant } from '../../utils/participantSession';
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { apiService } from '../../services/api';
 import { websocketService } from '../../services/websocket';
@@ -285,17 +285,13 @@ export default function GameLobbyPage() {
     }
   };
 
-  // Hoc sinh roi phong: chi xoa thong tin da luu cuc bo va dua ve man hinh nhap ten.
-  // Khong goi API rieng vi backend chua co endpoint xoa participant (tranh bia dat endpoint khong ton tai).
-  // Hoc sinh roi phong: xoa thong tin da luu va dua ve trang nhap ma PIN
-  // (khong giu o lai trang lobby hien tai vi ho da chu dong roi phong nay).
   const handleLeaveRoom = () => {
     if (!code) return;
-    if (!confirm('Ban co chac chan muon roi phong?')) return;
+    if (roomStatus !== 'FINISHED' && !confirm('Bạn có chắc chắn muốn rời phòng?')) return;
     clearStoredParticipant(code);
     setStoredParticipant(null);
     setPlayerName('');
-    navigate('/');
+    navigate('/', { replace: true, state: { showPin: true } });
   };
 
   const handleExportResults = async () => {
@@ -437,7 +433,7 @@ export default function GameLobbyPage() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="bg-surface-container-lowest shadow-sm border-b border-outline-variant">
-        <div className="max-w-5xl mx-auto px-unit-lg py-unit-md flex justify-between items-center">
+        <div className="max-w-5xl mx-auto px-unit-lg py-unit-md flex justify-between items-center gap-unit-sm">
           <div className="flex items-center gap-unit-sm">
             <div className="w-10 h-10 bg-primary-container rounded-xl flex items-center justify-center shadow-[0_3px_0_#5a00c6]">
               <span className="material-symbols-outlined text-[22px] text-on-primary">stadia_controller</span>
@@ -445,13 +441,13 @@ export default function GameLobbyPage() {
             <span className="font-rubik text-headline-sm text-on-surface">EduArtifact</span>
           </div>
           <div className="flex items-center gap-unit-sm">
-            {!isHost && hasJoined && !roomFinished && (
+            {!isHost && hasJoined && (
               <button
                 onClick={handleLeaveRoom}
                 className="px-unit-md py-unit-xs bg-surface-container text-on-surface-variant rounded-xl font-rubik text-label-md hover:bg-surface-container-high transition-colors flex items-center gap-unit-2xs"
               >
                 <span className="material-symbols-outlined text-[18px]">logout</span>
-                Rời phòng
+                {roomFinished ? 'Về trang nhập PIN' : 'Rời phòng'}
               </button>
             )}
             {isHost && !roomFinished && (
@@ -463,6 +459,16 @@ export default function GameLobbyPage() {
                 <span className="material-symbols-outlined text-[18px]">close</span>
                 {isClosing ? 'Đang đóng...' : 'Đóng phòng'}
               </button>
+            )}
+            {isHost && roomFinished && (
+              <Link
+                to="/artifacts"
+                replace
+                className="px-unit-md py-unit-xs bg-surface-container text-on-surface rounded-xl font-rubik text-label-md hover:bg-surface-container-high transition-colors flex items-center gap-unit-2xs"
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">arrow_back</span>
+                Về danh sách bài giảng
+              </Link>
             )}
           </div>
         </div>

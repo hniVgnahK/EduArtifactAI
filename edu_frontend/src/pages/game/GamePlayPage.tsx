@@ -2,7 +2,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { apiService } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { getParticipant } from '../../utils/participantSession';
+import { clearParticipant, getParticipant } from '../../utils/participantSession';
 import type { JoinRoomResponse } from '../../types';
 import GameSession from '../../components/game/GameSession';
 
@@ -31,5 +31,11 @@ export default function GamePlayPage() {
   }, [code, isLoading, user?.userId, navigate]);
   if (error) return <div className="min-h-screen bg-surface p-8 text-on-surface"><p role="alert">{error}</p><button className="mt-4 text-primary underline" onClick={() => navigate(`/game/${code}`)}>Quay lại phòng</button></div>;
   if (!participant || !code) return <p role="status" className="p-8">Đang tải trò chơi…</p>;
-  return <GameSession roomCode={code} participantId={participant.participantId} playerName={participant.playerName} onExit={() => navigate(`/game/${code}`)} />;
+
+  const leaveGame = () => {
+    clearParticipant(code);
+    navigate('/', { replace: true, state: { showPin: true } });
+  };
+
+  return <GameSession roomCode={code} participantId={participant.participantId} playerName={participant.playerName} onExit={leaveGame} />;
 }
