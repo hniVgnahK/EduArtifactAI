@@ -57,7 +57,12 @@ public class GameArtifactServiceImpl implements GameArtifactService {
         User user=access.currentUser();
         String original=Paths.get(Objects.requireNonNullElse(file.getOriginalFilename(), "")).getFileName().toString();
         String extension=original.toLowerCase(Locale.ROOT);
-        if (file.isEmpty() || file.getSize()>50L*1024*1024 || !(extension.endsWith(".pdf") || extension.endsWith(".pptx"))) throw new IllegalArgumentException("Chỉ hỗ trợ PDF/PPTX tối đa 50 MB");
+        if (!(extension.endsWith(".pdf") || extension.endsWith(".pptx") || extension.endsWith(".docx"))) {
+            throw new IllegalArgumentException("Chỉ hỗ trợ PDF, PPTX và DOCX. Hãy chuyển tệp .ppt hoặc .doc sang định dạng mới.");
+        }
+        if (file.isEmpty() || file.getSize()>50L*1024*1024) {
+            throw new IllegalArgumentException("Tài liệu phải có dung lượng từ 1 byte đến 50 MB");
+        }
         Path directory=Paths.get(uploadDir).toAbsolutePath().normalize();
         Files.createDirectories(directory);
         Path target=directory.resolve(UUID.randomUUID()+"_"+original).normalize();
@@ -186,6 +191,16 @@ public class GameArtifactServiceImpl implements GameArtifactService {
 
     private AiServiceException aiFailure(Exception ex) {
         if (ex instanceof WebClientResponseException response) {
+            if (response.getStatusCode().value() == 400 && "true".equals(response.getHeaders().getFirst("X-Document-Error"))) {
+                String message = "Không đọc được tài liệu. Hãy kiểm tra định dạng hoặc tải tệp khác.";
+                try {
+                    String detail = objectMapper.readTree(response.getResponseBodyAsString()).path("message").asText();
+                    if (!detail.isBlank() && detail.length() <= 400) message = detail;
+                } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
+                    // Keep the safe fallback if the upstream response is malformed.
+                }
+                return new AiServiceException(HttpStatus.BAD_REQUEST, message, ex);
+            }
             return switch (response.getStatusCode().value()) {
                 case 429 -> new AiServiceException(HttpStatus.TOO_MANY_REQUESTS,
                         "Dịch vụ AI đã chạm giới hạn yêu cầu. Vui lòng thử lại sau.", ex);
@@ -223,6 +238,8 @@ public class GameArtifactServiceImpl implements GameArtifactService {
         catch(IOException ex) { throw new IllegalArgumentException("JSON không hợp lệ",ex); }
     }
     private ArtifactDetailResponse detail(GameArtifact artifact,String content) {
-        return ArtifactDetailResponse.builder().id(artifact.getId()).title(artifact.getTitle()).artifactType(artifact.getArtifactType()).contentJson(content).lectureTitle(artifact.getLecture().getTitle()).createdAt(artifact.getCreatedAt()).updatedAt(artifact.getUpdatedAt()).build();
+        String filePath = Objects.toString(artifact.getLecture().getFilePath(), "").toLowerCase(Locale.ROOT);
+        String sourceFormat = filePath.endsWith(".docx") ? "DOCX" : filePath.endsWith(".pdf") ? "PDF" : filePath.endsWith(".pptx") ? "PPTX" : null;
+        return ArtifactDetailResponse.builder().id(artifact.getId()).title(artifact.getTitle()).artifactType(artifact.getArtifactType()).contentJson(content).lectureTitle(artifact.getLecture().getTitle()).sourceFormat(sourceFormat).createdAt(artifact.getCreatedAt()).updatedAt(artifact.getUpdatedAt()).build();
     }
 }

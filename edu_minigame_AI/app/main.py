@@ -50,6 +50,7 @@ from typing import Callable, Awaitable
 from fastapi.responses import JSONResponse
 from app.schemas.contracts import ApiResponse, HealthData
 from app.services.ai_service import GEMINI_TIMEOUT_MESSAGE, METRICS, GeminiRequestError
+from app.services.document_service import DocumentError
 
 
 @app.middleware("http")
@@ -65,6 +66,12 @@ async def bounded_request(request: Request, call_next: Callable[[Request], Await
 @app.exception_handler(GeminiRequestError)
 async def gemini_error(request: Request, exc: GeminiRequestError) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content=ApiResponse(success=False, message=str(exc), data=None).model_dump())
+
+
+@app.exception_handler(DocumentError)
+async def document_error(request: Request, exc: DocumentError) -> JSONResponse:
+    return JSONResponse(status_code=400, headers={"X-Document-Error": "true"},
+                        content=ApiResponse(success=False, message=str(exc), data=None).model_dump())
 
 
 @app.exception_handler(HTTPException)

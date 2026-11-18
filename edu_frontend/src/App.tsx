@@ -7,6 +7,7 @@ import { useInitializeToast } from './hooks/useInitializeToast';
 import ErrorBoundary from './components/ErrorBoundary';
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
+const PasswordRecoveryPage = lazy(() => import('./pages/auth/PasswordRecoveryPage'));
 const DashboardPage = lazy(() => import('./pages/dashboard/DashboardPage'));
 const ArtifactListPage = lazy(() => import('./pages/dashboard/ArtifactListPage'));
 const CreateArtifactPage = lazy(() => import('./pages/dashboard/CreateArtifactPage'));
@@ -15,6 +16,7 @@ const AnalyticsPage = lazy(() => import('./pages/dashboard/AnalyticsPage'));
 const ProfilePage = lazy(() => import('./pages/dashboard/ProfilePage'));
 const GameLobbyPage = lazy(() => import('./pages/game/GameLobbyPage'));
 const GamePlayPage = lazy(() => import('./pages/game/GamePlayPage'));
+const GameAwardsPage = lazy(() => import('./pages/game/GameAwardsPage'));
 const JoinGamePage = lazy(() => import('./pages/game/JoinGamePage'));
 
 const AdminPage = lazy(() => import('./pages/dashboard/AdminPage'));
@@ -48,10 +50,13 @@ function AppRoutes() {
       <Route path="/" element={<JoinGamePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<PasswordRecoveryPage key="request" />} />
+      <Route path="/reset-password" element={<PasswordRecoveryPage key="reset" reset />} />
       <Route path="/game/:code" element={<GameLobbyPage />} />
       <Route path="/game/:code/play" element={<GamePlayPage />} />
 
       {/* Protected Routes */}
+      <Route path="/game/:code/awards" element={<ProtectedRoute><GameAwardsPage /></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute admin><AdminPage /></ProtectedRoute>} />
       <Route
         path="/dashboard"

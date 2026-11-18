@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -38,6 +39,8 @@ public class UserServiceImpl implements UserService {
                 .username(user.getUsername())
                 .email(user.getEmail())
                 .role(user.getRole().name())
+                .googleLinked(user.getGoogleSubject() != null)
+                .hasLocalPassword(user.isHasLocalPassword())
                 .build();
     }
     
@@ -47,7 +50,7 @@ public class UserServiceImpl implements UserService {
         log.info("Cap nhat profile - userId: {}, username: {}, email: ", 
                 userId, request.getUsername(), request.getEmail());
         
-        User user = findUserById(userId);
+        User user = userRepository.lockById(userId).orElseThrow(() -> new ResourceNotFoundException("Tài khoản không tồn tại."));
         
         // Check if username is taken by another user
         if (!user.getUsername().equals(request.getUsername()) && 
@@ -57,14 +60,16 @@ public class UserServiceImpl implements UserService {
         }
         
         // Check if email is taken by another user
-        if (!user.getEmail().equals(request.getEmail()) && 
-            userRepository.existsByEmail(request.getEmail())) {
+        if (!user.getEmail().equalsIgnoreCase(request.getEmail()) &&
+            userRepository.existsByEmailIgnoreCase(request.getEmail())) {
             log.warn("Cap nhat profile that bai - email da ton tai: {}", request.getEmail());
             throw new IllegalArgumentException("Email da duoc su dung!");
         }
         
         user.setUsername(request.getUsername());
-        user.setEmail(request.getEmail());
+        if (!user.getEmail().equalsIgnoreCase(request.getEmail())) {
+            user.setEmail(request.getEmail().toLowerCase(Locale.ROOT));
+        }
         User updatedUser = userRepository.save(user);
         
         log.info("Cap nhat profile thanh cong - userId: {}", userId);
@@ -74,6 +79,8 @@ public class UserServiceImpl implements UserService {
                 .username(updatedUser.getUsername())
                 .email(updatedUser.getEmail())
                 .role(updatedUser.getRole().name())
+                .googleLinked(updatedUser.getGoogleSubject() != null)
+                .hasLocalPassword(updatedUser.isHasLocalPassword())
                 .build();
     }
     
@@ -82,10 +89,10 @@ public class UserServiceImpl implements UserService {
     public void changePassword(UUID userId, ChangePasswordRequest request) {
         log.info("Doi mat khau - userId: {}", userId);
         
-        User user = findUserById(userId);
+        User user = userRepository.lockById(userId).orElseThrow(() -> new ResourceNotFoundException("Tài khoản không tồn tại."));
         
         // Validate current password
-        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+        if (!user.isHasLocalPassword() || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
             log.warn("Doi mat khau that bai - mat khau hien tai sai - userId: {}", userId);
             throw new IllegalArgumentException("Mat khau hien tai khong dung!");
         }

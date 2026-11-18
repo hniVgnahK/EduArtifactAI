@@ -2,6 +2,7 @@
 import io
 import json
 import unittest
+from zipfile import ZIP_DEFLATED, ZipFile
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -17,6 +18,16 @@ from app.services.ai_service import generate_minigame_from_text, generate_matchi
 from app.services.ai_service import _provider_schema
 from app.schemas.contracts import QuizGeneration
 from app.schemas.ai_schemas import SpeedQuizRegenerateRequest
+
+
+def word_document(body: str) -> bytes:
+    output = io.BytesIO()
+    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("word/document.xml",
+                         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                         f"<w:body>{body}</w:body></w:document>")
+    return output.getvalue()
 
 
 class FakeModels:
@@ -57,9 +68,25 @@ class ExtractionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Special concept only in speaker notes", text)
 
     async def test_rejects_corrupt_file_and_old_powerpoint(self) -> None:
-        for filename in ("bad.pdf", "old.ppt"):
+        for filename in ("bad.pdf", "old.ppt", "bad.docx"):
             with self.assertRaises(ValueError):
                 await extract_text_from_file(UploadFile(filename=filename, file=io.BytesIO(b"invalid")))
+
+    async def test_word_keeps_paragraphs_and_tables_in_order(self) -> None:
+        content = word_document("<w:p><w:r><w:t>Trước bảng</w:t></w:r></w:p>"
+                                "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Nội dung bảng</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+                                "<w:p><w:r><w:t>Sau bảng</w:t></w:r></w:p>")
+        extracted = await extract_text_from_file(UploadFile(filename="lesson.DOCX", file=io.BytesIO(content)))
+        self.assertEqual("[PAGE 1]\nTrước bảng\nNội dung bảng\nSau bảng", extracted)
+
+    async def test_word_rejects_empty_text_and_both_expansion_limits(self) -> None:
+        with self.assertRaisesRegex(ValueError, "không có văn bản"):
+            await extract_text_from_file(UploadFile(filename="empty.docx", file=io.BytesIO(word_document("<w:p/>"))))
+        content = word_document("<w:p><w:r><w:t>" + "a" * 4001 + "</w:t></w:r></w:p>")
+        for setting, limit, message in (("MAX_WORD_EXPANDED", 4000, "giải nén"), ("MAX_PAGES", 1, "50 phần")):
+            with self.subTest(setting=setting), patch("app.services.document_service." + setting, limit):
+                with self.assertRaisesRegex(ValueError, message):
+                    await extract_text_from_file(UploadFile(filename="long.docx", file=io.BytesIO(content)))
 
 
 class StructuredGenerationTests(unittest.IsolatedAsyncioTestCase):
@@ -95,6 +122,26 @@ class StructuredGenerationTests(unittest.IsolatedAsyncioTestCase):
 
 
 class EnvelopeTests(unittest.TestCase):
+    def test_word_generation_and_regeneration_share_extraction(self) -> None:
+        content = word_document("<w:p><w:r><w:t>TCP offers reliable delivery.</w:t></w:r></w:p>")
+        old = {"question": "Old question", "options": ["A", "B", "C", "D"], "answer_index": 0}
+        item = {"question": "What does TCP offer?", "options": ["Reliability", "GPU", "Disk", "DNS"],
+                "answer_index": 0, "source_refs": [1], "cognitive_level": "understanding"}
+        models = FakeModels({"title": "Protocols", "questions": [item]})
+        ai_client = SimpleNamespace(aio=SimpleNamespace(models=models))
+        with TestClient(app) as client, patch("app.services.ai_service._get_client", return_value=ai_client):
+            generated = client.post("/api/ai/generate", data={"num_questions": 1}, files={"file": ("lecture.docx", content)})
+            self.assertEqual(200, generated.status_code)
+            models.payload = item
+            regenerated = client.post("/api/ai/speedquiz/regenerate",
+                data={"question_index": 0, "existing_questions_json": json.dumps([old])},
+                files={"file": ("lecture.docx", content)})
+            self.assertEqual(200, regenerated.status_code)
+            self.assertEqual([1], regenerated.json()["data"]["source_refs"])
+            broken = client.post("/api/ai/generate", files={"file": ("bad.docx", b"invalid")})
+            self.assertEqual(400, broken.status_code)
+            self.assertEqual("true", broken.headers["X-Document-Error"])
+
     def test_gemini_failures_reach_generation_and_regeneration_clients(self) -> None:
         old_question = {"question": "What is UDP?", "options": ["A", "B", "C", "D"], "answer_index": 0}
         cases = [

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import DashboardTopBar from '../../components/layout/DashboardTopBar';
 import PersonalInfoSection from '../../components/profile/PersonalInfoSection';
+import GoogleLinkSection from '../../components/profile/GoogleLinkSection';
 import ChangePasswordSection from '../../components/profile/ChangePasswordSection';
 import StatsSection from '../../components/profile/StatsSection';
 import AISettingsSection from '../../components/profile/AISettingsSection';
@@ -81,7 +82,7 @@ export default function ProfilePage() {
 
             {/* Content */}
             <div className="lg:col-span-3">
-              {activeTab === 'info' && <PersonalInfoSection />}
+              {activeTab === 'info' && <><PersonalInfoSection /><GoogleLinkSection /></>}
               {activeTab === 'password' && <ChangePasswordSection />}
               {activeTab === 'stats' && <StatsSection />}
               {activeTab === 'ai-settings' && <AISettingsSection />}

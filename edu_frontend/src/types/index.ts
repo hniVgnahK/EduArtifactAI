@@ -35,6 +35,7 @@ export interface GameArtifact {
   artifactType: string;
   contentJson: string;
   lectureTitle?: string;
+  sourceFormat?: 'DOCX' | 'PDF' | 'PPTX' | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -255,12 +256,18 @@ export interface QuestionAnalysis {
   questionIndex: number;
   questionText: string;
   correctRate: number | null;
+  incorrectRate?: number | null;
+  correctAnswers?: number;
+  incorrectAnswers?: number;
+  answerBreakdown?: { label: string; count: number; correct: boolean }[] | null;
   totalAnswers: number;
   answerDistribution: Record<string, number>;
 }
 
 // User Profile Types
 export interface UserProfile {
+  googleLinked?: boolean;
+  hasLocalPassword?: boolean;
   userId: string;
   username: string;
   email: string;

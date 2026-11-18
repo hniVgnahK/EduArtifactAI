@@ -22,11 +22,10 @@ export function decodeToken(token: string): DecodedToken | null {
       return null;
     }
 
-    const payload = parts[1];
-    // Add padding if necessary
-    const paddedPayload = payload + '='.repeat(4 - (payload.length % 4));
-    const decodedStr = atob(paddedPayload);
-    const decoded = JSON.parse(decodedStr);
+    const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const paddedPayload = payload.padEnd(Math.ceil(payload.length / 4) * 4, '=');
+    const bytes = Uint8Array.from(atob(paddedPayload), (character) => character.charCodeAt(0));
+    const decoded = JSON.parse(new TextDecoder().decode(bytes));
     return decoded as DecodedToken;
   } catch (error) {
     console.error('Failed to decode token:', error);

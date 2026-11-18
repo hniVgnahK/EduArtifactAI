@@ -8,6 +8,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<void>;
   register: (username: string, email: string, password: string, inviteCode?: string) => Promise<void>;
   logout: () => void;
   updateUserInfo: (username: string, email: string) => void;
@@ -52,24 +53,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(false);
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const response = await apiService.login(email, password);
-    const authData = response.data;
-
+  const saveSession = (authData: AuthResponse) => {
     localStorage.setItem(TOKEN_KEY, authData.token);
     localStorage.setItem(USER_KEY, JSON.stringify(authData));
     apiService.setToken(authData.token);
     setUser(authData);
   };
 
+  const login = async (email: string, password: string) => {
+    saveSession((await apiService.login(email, password)).data);
+  };
+
+  const loginWithGoogle = async (credential: string) => {
+    saveSession(await apiService.loginWithGoogle(credential));
+  };
+
   const register = async (username: string, email: string, password: string, inviteCode?: string) => {
     const response = await apiService.register(username, email, password, inviteCode);
-    const authData = response.data;
-
-    localStorage.setItem(TOKEN_KEY, authData.token);
-    localStorage.setItem(USER_KEY, JSON.stringify(authData));
-    apiService.setToken(authData.token);
-    setUser(authData);
+    saveSession(response.data);
   };
 
   const logout = () => {
@@ -100,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: !!user,
         isLoading,
         login,
+        loginWithGoogle,
         register,
         logout,
         updateUserInfo,

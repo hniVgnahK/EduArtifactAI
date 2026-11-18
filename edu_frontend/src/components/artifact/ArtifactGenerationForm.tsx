@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api';
 import Button3D from '../ui/Button3D';
 
-const ACCEPTED_EXTENSIONS = ['.pdf', '.pptx'];
+const ACCEPTED_EXTENSIONS = ['.pdf', '.pptx', '.docx'];
 const MAX_FILE_SIZE_MB = 50;
 
 type ArtifactType = 'SPEED_QUIZ' | 'MATCHING_PAIR' | 'CROSSWORD';
@@ -104,7 +104,7 @@ export default function ArtifactGenerationForm({ cancelHref }: ArtifactGeneratio
     const extension = getExtension(file.name);
 
     if (!ACCEPTED_EXTENSIONS.includes(extension)) {
-      setFileError('Chỉ hỗ trợ tệp PDF hoặc PPTX.');
+      setFileError('Chỉ hỗ trợ PDF, PPTX và DOCX. Hãy chuyển tệp .doc hoặc .ppt sang định dạng mới.');
       clearFile(false);
       return;
     }
@@ -235,7 +235,7 @@ export default function ArtifactGenerationForm({ cancelHref }: ArtifactGeneratio
             <span className="material-symbols-outlined text-[40px] text-primary" aria-hidden="true">upload_file</span>
             <p className="mt-unit-sm font-rubik text-headline-sm text-on-surface">Tải bài giảng lên</p>
             <p className="mx-auto mt-unit-xs max-w-lg font-jakarta text-body-sm text-on-surface-variant">
-              Kéo thả tệp vào đây hoặc bấm để chọn tệp PDF, PPTX.
+              Kéo thả hoặc chọn tệp PDF, PPTX hay DOCX. Với PDF scan, hãy nhận dạng chữ (OCR) trước khi tải lên.
             </p>
             <p className="mt-unit-xs font-jakarta text-body-sm text-on-surface-variant">Tối đa 50 MB và 50 trang/slide; có đọc ghi chú PowerPoint.</p>
           </>

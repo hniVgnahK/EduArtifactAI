@@ -7,17 +7,16 @@ import com.fabulous.edu_minigame.entity.Enum.Role;
 import com.fabulous.edu_minigame.entity.User;
 import com.fabulous.edu_minigame.repository.UserRepository;
 import com.fabulous.edu_minigame.security.CustomUserDetails;
-import com.fabulous.edu_minigame.security.JwtUtil;
+import com.fabulous.edu_minigame.security.AccountSession;
 import com.fabulous.edu_minigame.security.StagingSignup;
 import com.fabulous.edu_minigame.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import java.util.Locale;
 
 /**
  * Authentication service implementation.
@@ -27,8 +26,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
-    private final UserDetailsService userDetailsService;
-    private final JwtUtil jwtUtil;
+    private final AccountSession sessions;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final StagingSignup stagingSignup;
@@ -36,7 +34,8 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public AuthResponse register(RegisterRequest request) {
         stagingSignup.verify(request.getInviteCode());
-        if (userRepository.existsByEmail(request.getEmail())) {
+        String email = request.getEmail().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             log.warn("Dang ky that bai - email da ton tai: {}", request.getEmail());
             throw new IllegalArgumentException("Email da duoc su dung!");
         }
@@ -46,7 +45,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         User user = new User();
-        user.setEmail(request.getEmail());
+        user.setEmail(email);
         user.setUsername(request.getUsername());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(Role.EDUCATOR);
@@ -54,22 +53,12 @@ public class AuthServiceImpl implements AuthService {
         User savedUser = userRepository.save(user);
         log.info("Dang ky thanh cong - email: {}", request.getEmail());
 
-        UserDetails userDetails = new CustomUserDetails(savedUser);
-        String token = jwtUtil.generateToken(userDetails);
-
-        return AuthResponse.builder()
-                .token(token)
-                .userId(savedUser.getId().toString())
-                .email(savedUser.getEmail())
-                .username(savedUser.getUsername())
-                .role(savedUser.getRole().name())
-                .message("Dang ky thanh cong!")
-                .build();
+        return sessions.issue(new CustomUserDetails(savedUser));
     }
 
     @Override
     public AuthResponse login(AuthRequest request) {
-        authenticationManager.authenticate(
+        var authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.getEmail(),
                         request.getPassword()
@@ -78,20 +67,6 @@ public class AuthServiceImpl implements AuthService {
 
         log.info("Dang nhap thanh cong - email: {}", request.getEmail());
 
-        final UserDetails userDetails = userDetailsService.loadUserByUsername(request.getEmail());
-        final String token = jwtUtil.generateToken(userDetails);
-
-        // Get user from database to return full info
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
-
-        return AuthResponse.builder()
-                .token(token)
-                .userId(user.getId().toString())
-                .email(user.getEmail())
-                .username(user.getUsername())
-                .role(user.getRole().name())
-                .message("Dang nhap thanh cong!")
-                .build();
+        return sessions.issue((CustomUserDetails) authentication.getPrincipal());
     }
 }

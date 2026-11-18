@@ -32,7 +32,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(org.springframework.security.authentication.LockedException.class)
     public ResponseEntity<ApiResponse<Object>> handleLocked(Exception ex) {
-        return ResponseEntity.status(401).body(ApiResponse.error(401,"Tài khoản đã bị khóa"));
+        return ResponseEntity.status(401).body(ApiResponse.error(401,"Email hoặc mật khẩu không chính xác"));
     }
 
     @ExceptionHandler(ForbiddenException.class)
@@ -89,7 +89,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Object>> handleBadCredentialsException(BadCredentialsException ex) {
         ApiResponse<Object> response = ApiResponse.error(
                 HttpStatus.UNAUTHORIZED.value(),
-                "Tai khoan hoac mat khau khong chinh xac!");
+                "Email hoặc mật khẩu không chính xác");
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
     }
 
@@ -130,6 +130,12 @@ public class GlobalExceptionHandler {
      * Bat tat ca loi he thong khong luong truoc duoc (Fallback).
      * Tra ve ma 500 (INTERNAL SERVER ERROR).
      */
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ApiResponse<Object>> handleResponseStatus(org.springframework.web.server.ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode())
+                .body(ApiResponse.error(ex.getStatusCode().value(), ex.getReason()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Object>> handleGlobalException(Exception ex) {
         log.error("Unhandled API exception", ex);

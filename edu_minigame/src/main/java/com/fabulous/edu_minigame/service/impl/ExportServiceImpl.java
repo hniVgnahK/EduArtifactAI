@@ -35,8 +35,8 @@ public class ExportServiceImpl implements ExportService {
                 row(overview,title,room.getRoomCode(),room.getContentVersion(),room.getStatus().name(),room.getDeadline(),room.getSnapshotContent()==null);
                 for(var player:gameRooms.getLeaderboard(room.getRoomCode()).getRankings())row(leaderboard,room.getRoomCode(),room.getContentVersion(),player.getRank(),player.getPlayerName(),player.getScore(),player.getTimeSpent(),player.getSubmissionTime(),player.isServerVerified());
             }
-            Sheet questions=workbook.createSheet("Question Analysis");row(questions,"Version","Item","Question","Correct rate","Answers","Unanswered","Participants","Legacy");
-            for(var item:analysis.analyze(sessions))row(questions,item.getContentVersion(),item.getQuestionIndex(),item.getQuestionText(),item.getCorrectRate(),item.getTotalAnswers(),item.getUnanswered(),item.getTotalParticipants(),item.isLegacy());
+            Sheet questions=workbook.createSheet("Question Analysis");row(questions,"Version","Item","Question","Correct rate","Answers","Unanswered","Participants","Legacy","Incorrect rate");
+            for(var item:analysis.analyze(sessions))row(questions,item.getContentVersion(),item.getQuestionIndex(),item.getQuestionText(),item.getCorrectRate(),item.getTotalAnswers(),item.getUnanswered(),item.getTotalParticipants(),item.isLegacy(),item.getIncorrectRate());
             for(Sheet sheet:workbook){sheet.createFreezePane(0,1);sheet.getRow(0).setHeightInPoints(22);for(int column=0;column<sheet.getRow(0).getLastCellNum();column++)sheet.setColumnWidth(column,column==2?10000:5500);}
             workbook.write(output);return output.toByteArray();
         }
@@ -49,8 +49,8 @@ public class ExportServiceImpl implements ExportService {
             csvRow(csv,"Room","Version","Rank","Player","Score","Time spent (s)","Server verified");
             for(var player:gameRooms.getLeaderboard(code).getRankings())csvRow(csv,room.getRoomCode(),room.getContentVersion(),player.getRank(),player.getPlayerName(),player.getScore(),player.getTimeSpent(),player.isServerVerified());
         }else if(dataset.equals("questions")){
-            csvRow(csv,"Version","Item","Question","Correct rate","Answers","Unanswered","Participants","Legacy");
-            for(var item:analysis.analyze(List.of(room)))csvRow(csv,item.getContentVersion(),item.getQuestionIndex(),item.getQuestionText(),item.getCorrectRate(),item.getTotalAnswers(),item.getUnanswered(),item.getTotalParticipants(),item.isLegacy());
+            csvRow(csv,"Version","Item","Question","Correct rate","Answers","Unanswered","Participants","Legacy","Incorrect rate");
+            for(var item:analysis.analyze(List.of(room)))csvRow(csv,item.getContentVersion(),item.getQuestionIndex(),item.getQuestionText(),item.getCorrectRate(),item.getTotalAnswers(),item.getUnanswered(),item.getTotalParticipants(),item.isLegacy(),item.getIncorrectRate());
         }else throw new IllegalArgumentException("dataset phải là players hoặc questions");
         log.info("Export CSV room={} dataset={}",code,dataset);return csv.toString().getBytes(StandardCharsets.UTF_8);
     }

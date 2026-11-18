@@ -13,6 +13,19 @@ Thư mục này chứa các SQL migration scripts để quản lý thay đổi s
 
 ## Cách thực thi Migration
 
+### V5 — Google và khôi phục mật khẩu
+
+Sao lưu PostgreSQL, kiểm tra các nhóm email trùng khi bỏ qua chữ hoa/thường rồi chạy `V5__account_recovery_and_google.sql` trước khi cập nhật backend. Script dừng nếu phát hiện trùng. Giữ nguyên ID và vai trò khi xử lý các nhóm này.
+
+```sql
+SELECT lower(email) AS normalized_email, count(*)
+FROM users
+GROUP BY lower(email)
+HAVING count(*) > 1;
+```
+
+Migration chỉ bổ sung cột, bảng và chỉ mục. Khi quay lại bản backend trước đó, giữ các cột và bảng mới để bảo toàn liên kết và dữ liệu tài khoản.
+
 ### Option 1: Tự động (JPA Hibernate DDL)
 Spring Boot JPA sẽ tự động tạo cột `submission_time` khi ứng dụng khởi động nếu `spring.jpa.hibernate.ddl-auto=update`.
 

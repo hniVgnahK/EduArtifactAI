@@ -537,7 +537,7 @@ export default function ArtifactEditorPage() {
                 <input type="number" min={artifact.artifactType === 'SPEED_QUIZ' ? 5 : 30} max={artifact.artifactType === 'SPEED_QUIZ' ? 120 : 600} value={seconds} onChange={event => { setSeconds(Number(event.target.value)); setHasUnsavedChanges(true); }} className="mt-1 w-full rounded-xl border border-outline-variant p-3" />
               </label>
               <button type="button" disabled={loadingPreview} onClick={() => void handlePlayPreview()} className="w-full rounded-xl bg-primary-container p-3 font-rubik text-on-primary disabled:opacity-50">{loadingPreview ? 'Đang chuẩn bị…' : 'Chạy thử bản nháp'}</button>
-              <p className="text-xs text-on-surface-variant">Nguồn tài liệu: {[...new Set([...questions, ...pairs, ...crosswordEntries].flatMap(item => item.source_refs || []))].sort((a,b) => a-b).map(page => `trang/slide ${page}`).join(', ') || 'Chưa có tham chiếu (dữ liệu cũ hoặc tự soạn)'}</p>
+              <p className="text-xs text-on-surface-variant">Nguồn tài liệu: {[...new Set([...questions, ...pairs, ...crosswordEntries].flatMap(item => item.source_refs || []))].sort((a,b) => a-b).map(page => artifact?.sourceFormat === 'DOCX' ? `Phần ${page} (Word)` : `trang/slide ${page}`).join(', ') || 'Chưa có tham chiếu (dữ liệu cũ hoặc tự soạn)'}</p>
             </div>
             <LivePreview
               artifactType={artifact.artifactType}

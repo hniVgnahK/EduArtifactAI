@@ -73,7 +73,8 @@ class ApiService {
       (response) => response,
       (error: AxiosError<ApiResponse<unknown>>) => {
         // Handle 401 Unauthorized - token expired or invalid
-        if (error.response?.status === 401 && !error.config?.headers?.['X-Participant-Token']) {
+        if (error.response?.status === 401 && this.token
+          && error.config?.headers?.get('Authorization') === `Bearer ${this.token}`) {
           // Call logout to clear auth state and local storage
           const logoutFn = getLogoutCallback();
           if (logoutFn) {
@@ -106,18 +107,18 @@ class ApiService {
   }
 
   // ============ Auth APIs ============
-  async getSignupPolicy(): Promise<boolean> {
-    const response = await this.client.get<ApiResponse<{ inviteRequired: boolean }>>('/auth/signup-policy', {
+  async getSignupPolicy(): Promise<{ inviteRequired: boolean; googleClientId?: string | null; passwordResetEnabled?: boolean }> {
+    const response = await this.client.get<ApiResponse<{ inviteRequired: boolean; googleClientId?: string | null; passwordResetEnabled?: boolean }>>('/auth/signup-policy', {
       headers: { Authorization: false },
     });
-    return response.data.data.inviteRequired;
+    return response.data.data;
   }
 
   async login(email: string, password: string): Promise<ApiResponse<AuthResponse>> {
     const response = await this.client.post<ApiResponse<AuthResponse>>('/auth/login', {
       email,
       password,
-    });
+    }, { headers: { Authorization: false } });
     return response.data;
   }
 
@@ -132,8 +133,32 @@ class ApiService {
       email,
       password,
       inviteCode,
-    });
+    }, { headers: { Authorization: false } });
     return response.data;
+  }
+
+  async getGoogleChallenge(link: boolean): Promise<string> {
+    const path = link ? '/users/google/challenge' : '/auth/google/challenge';
+    const options = link ? undefined : { headers: { Authorization: false } };
+    return (await this.client.post<ApiResponse<{ nonce: string }>>(path, {}, options)).data.data.nonce;
+  }
+
+  async loginWithGoogle(credential: string): Promise<AuthResponse> {
+    return (await this.client.post<ApiResponse<AuthResponse>>('/auth/google', { credential },
+      { headers: { Authorization: false } })).data.data;
+  }
+
+  async linkGoogle(credential: string, password: string): Promise<void> {
+    await this.client.post('/users/google/link', { credential, password });
+  }
+
+  async requestPasswordReset(email: string): Promise<string> {
+    return (await this.client.post<ApiResponse<null>>('/auth/password-reset/request', { email },
+      { headers: { Authorization: false } })).data.message;
+  }
+
+  async confirmPasswordReset(token: string, password: string): Promise<void> {
+    await this.client.post('/auth/password-reset/confirm', { token, password }, { headers: { Authorization: false } });
   }
 
   // ============ Artifact APIs ============

@@ -165,8 +165,6 @@ export default function GameLobbyPage() {
     };
 
     const handleGameEnded = () => {
-
-      setError('Phong choi da duoc dong. Ban khong the tiep tuc tham gia.');
       setRoom((prev) => (prev ? { ...prev, status: 'FINISHED' } : prev));
       // Load leaderboard cuoi cung
       loadLeaderboard();
@@ -675,9 +673,13 @@ export default function GameLobbyPage() {
           </div>
         )}
 
-        {roomFinished && !isHost && (
+        {roomFinished && (
           <div className="mt-unit-lg bg-surface-container rounded-3xl p-unit-lg text-center">
-            <p className="font-rubik text-headline-sm text-on-surface-variant">Phòng chơi đã kết thúc.</p>
+            <p role="status" className="font-rubik text-headline-sm text-on-surface-variant">Phòng đã kết thúc.</p>
+            {isHost && <button onClick={() => navigate(`/game/${code}/awards`)}
+              className="mt-4 rounded-xl bg-primary-container px-6 py-3 font-semibold text-on-primary">
+              Trình chiếu vinh danh
+            </button>}
           </div>
         )}
       </main>

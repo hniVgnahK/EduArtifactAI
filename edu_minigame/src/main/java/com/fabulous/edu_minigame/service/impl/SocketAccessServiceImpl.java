@@ -30,12 +30,14 @@ public class SocketAccessServiceImpl implements SocketAccessService {
         try{
             String email=jwt.extractUsername(authToken);User user=users.findByEmail(email).orElseThrow();CustomUserDetails details=new CustomUserDetails(user);
             if(!user.isEnabled() || !jwt.isTokenValid(authToken,details) || !(room.getHostUser().getId().equals(user.getId()) || user.getRole()==Role.ADMIN))throw new ForbiddenException("Không có quyền vào phòng");
-            return new Identity(user.getId(),email,null,true,jwt.extractExpiration(authToken).getTime());
+            return new Identity(user.getId(),email,null,true,jwt.extractExpiration(authToken).getTime(),user.getSessionVersion());
         }catch(Exception ex){throw new ForbiddenException("Không có quyền kết nối WebSocket");}
     }
     @Override public boolean stillAllowed(String code,Identity identity){
         if(clock.instant().toEpochMilli()>=identity.expiresAt())return false;
         if(identity.userId()==null)return true;
-        return users.findById(identity.userId()).filter(User::isEnabled).filter(u->u.getEmail().equals(identity.email())).filter(u->u.getRole()==Role.ADMIN || rooms.findByRoomCode(code).map(r->r.getHostUser().getId().equals(u.getId())).orElse(false)).isPresent();
+        return users.findById(identity.userId()).filter(User::isEnabled)
+                .filter(u->u.getSessionVersion()==identity.sessionVersion() && u.getEmail().equals(identity.email()))
+                .filter(u->u.getRole()==Role.ADMIN || rooms.findByRoomCode(code).map(r->r.getHostUser().getId().equals(u.getId())).orElse(false)).isPresent();
     }
 }
