@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class QuestionAnswer extends BaseEntity {
+    @Column(columnDefinition="TEXT") private String rawAnswer;
     
     /**
      * Participant nào trả lời (FK đến participant_scores).

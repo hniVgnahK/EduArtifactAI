@@ -1,20 +1,28 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
+import { ToastContainer } from './components/ToastContainer';
+import { useInitializeToast } from './hooks/useInitializeToast';
 import ErrorBoundary from './components/ErrorBoundary';
-import LoginPage from './pages/auth/LoginPage';
-import RegisterPage from './pages/auth/RegisterPage';
-import DashboardPage from './pages/dashboard/DashboardPage';
-import ArtifactListPage from './pages/dashboard/ArtifactListPage';
-import CreateArtifactPage from './pages/dashboard/CreateArtifactPage';
-import ArtifactEditorPage from './pages/dashboard/ArtifactEditorPage';
-import AnalyticsPage from './pages/dashboard/AnalyticsPage';
-import ProfilePage from './pages/dashboard/ProfilePage';
-import GameLobbyPage from './pages/game/GameLobbyPage';
-import GamePlayPage from './pages/game/GamePlayPage';
-import JoinGamePage from './pages/game/JoinGamePage';
+const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
+const PasswordRecoveryPage = lazy(() => import('./pages/auth/PasswordRecoveryPage'));
+const DashboardPage = lazy(() => import('./pages/dashboard/DashboardPage'));
+const ArtifactListPage = lazy(() => import('./pages/dashboard/ArtifactListPage'));
+const CreateArtifactPage = lazy(() => import('./pages/dashboard/CreateArtifactPage'));
+const ArtifactEditorPage = lazy(() => import('./pages/dashboard/ArtifactEditorPage'));
+const AnalyticsPage = lazy(() => import('./pages/dashboard/AnalyticsPage'));
+const ProfilePage = lazy(() => import('./pages/dashboard/ProfilePage'));
+const GameLobbyPage = lazy(() => import('./pages/game/GameLobbyPage'));
+const GamePlayPage = lazy(() => import('./pages/game/GamePlayPage'));
+const GameAwardsPage = lazy(() => import('./pages/game/GameAwardsPage'));
+const JoinGamePage = lazy(() => import('./pages/game/JoinGamePage'));
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+const AdminPage = lazy(() => import('./pages/dashboard/AdminPage'));
+
+function ProtectedRoute({ children, admin = false }: { children: React.ReactNode; admin?: boolean }) {
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   if (isLoading) {
     return (
@@ -28,20 +36,28 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/login" replace />;
   }
 
+  if (admin && user?.role !== 'ADMIN') return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 
 function AppRoutes() {
+  // Initialize toast callback for API service to use
+  useInitializeToast();
+
   return (
     <Routes>
       {/* Public Routes */}
       <Route path="/" element={<JoinGamePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<PasswordRecoveryPage key="request" />} />
+      <Route path="/reset-password" element={<PasswordRecoveryPage key="reset" reset />} />
       <Route path="/game/:code" element={<GameLobbyPage />} />
       <Route path="/game/:code/play" element={<GamePlayPage />} />
 
       {/* Protected Routes */}
+      <Route path="/game/:code/awards" element={<ProtectedRoute><GameAwardsPage /></ProtectedRoute>} />
+      <Route path="/admin" element={<ProtectedRoute admin><AdminPage /></ProtectedRoute>} />
       <Route
         path="/dashboard"
         element={
@@ -98,9 +114,12 @@ export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <Suspense fallback={<div role="status" className="p-8">Đang tải…</div>}><AppRoutes /></Suspense>
+            <ToastContainer />
+          </AuthProvider>
+        </ToastProvider>
       </BrowserRouter>
     </ErrorBoundary>
   );

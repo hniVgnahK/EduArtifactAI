@@ -14,6 +14,8 @@ import java.util.UUID;
  * @author EduArtifact AI Team
  */
 public interface ExportService {
+    /** Export escaped CSV with UTF-8 BOM. */
+    byte[] exportSessionCsv(String roomCode,String dataset);
     
     /**
      * Export game room results to Excel file.

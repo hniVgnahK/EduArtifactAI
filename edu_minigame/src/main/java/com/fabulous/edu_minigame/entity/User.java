@@ -17,6 +17,8 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class User extends BaseEntity {
+    @Column(nullable = false)
+    private boolean enabled = true;
     @Column(nullable = false, unique = true)
     private String username;
 
@@ -26,6 +28,15 @@ public class User extends BaseEntity {
     @JsonIgnore
     @Column(nullable = false)
     private String password;
+
+    @Column(unique = true, length = 255)
+    private String googleSubject;
+
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean hasLocalPassword = true;
+
+    @Column(nullable = false, columnDefinition = "bigint default 0")
+    private long sessionVersion;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

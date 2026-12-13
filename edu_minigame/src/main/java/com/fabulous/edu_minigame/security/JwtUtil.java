@@ -32,8 +32,12 @@ public class JwtUtil {
 
     // Hàm tạo Token thực tế với các thuật toán mã hóa
     public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
+        Map<String, Object> claims = new HashMap<>(extraClaims);
+        if (userDetails instanceof CustomUserDetails details) {
+            claims.put("session_version", details.getSessionVersion());
+        }
         return Jwts.builder()
-                .setClaims(extraClaims)
+                .setClaims(claims)
                 .setSubject(userDetails.getUsername())
                 .setIssuedAt(new Date(System.currentTimeMillis()))
                 .setExpiration(new Date(System.currentTimeMillis() + jwtExpiration))
@@ -48,15 +52,14 @@ public class JwtUtil {
 
     // Kiểm tra xem Token còn hợp lệ hay không
     public boolean isTokenValid(String token, UserDetails userDetails) {
-        final String username = extractUsername(token);
-        return (username.equals(userDetails.getUsername())) && !isTokenExpired(token);
+        Claims claims = extractAllClaims(token);
+        Number version = claims.get("session_version", Number.class);
+        long tokenVersion = version == null ? 0 : version.longValue();
+        return userDetails.getUsername().equals(claims.getSubject()) && !claims.getExpiration().before(new Date())
+                && (!(userDetails instanceof CustomUserDetails details) || details.getSessionVersion() == tokenVersion);
     }
 
-    private boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
-    }
-
-    private Date extractExpiration(String token) {
+    public Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
     }
 

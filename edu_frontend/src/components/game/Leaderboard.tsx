@@ -3,6 +3,7 @@ import type { Leaderboard } from '../../types';
 interface LeaderboardComponentProps {
   leaderboard: Leaderboard;
   currentParticipantName?: string;
+  currentParticipantId?: string;
 }
 
 /**
@@ -15,6 +16,7 @@ interface LeaderboardComponentProps {
 export default function LeaderboardComponent({
   leaderboard,
   currentParticipantName,
+  currentParticipantId,
 }: LeaderboardComponentProps) {
   const rankings = leaderboard.rankings || [];
   const top3 = rankings.slice(0, 3);
@@ -42,6 +44,7 @@ export default function LeaderboardComponent({
         <h2 className="text-3xl font-bold text-gray-900 mb-2">
           Bảng Xếp Hạng 🏆
         </h2>
+        {rankings.some(item => item.serverVerified === false) && <p className="text-xs text-on-surface-variant">Có dữ liệu lịch sử chưa được server xác minh.</p>}
         <p className="text-gray-600">Room Code: <span className="font-mono font-bold">{leaderboard.roomCode}</span></p>
       </div>
 
@@ -55,7 +58,7 @@ export default function LeaderboardComponent({
           {top3.length > 0 && (
             <div className="space-y-3 mb-6">
               {top3.map((participant, idx) => {
-                const isCurrentUser = participant.playerName === currentParticipantName;
+                const isCurrentUser = currentParticipantId ? participant.id === currentParticipantId : participant.playerName === currentParticipantName;
                 
                 return (
                   <div
@@ -103,7 +106,7 @@ export default function LeaderboardComponent({
             <div className="space-y-2">
               <div className="border-t border-gray-200 pt-4"></div>
               {rest.map((participant) => {
-                const isCurrentUser = participant.playerName === currentParticipantName;
+                const isCurrentUser = currentParticipantId ? participant.id === currentParticipantId : participant.playerName === currentParticipantName;
                 
                 return (
                   <div

@@ -1,0 +1,85 @@
+services:
+  - type: pserv
+    name: eduartifact-ai-staging
+    runtime: docker
+    region: singapore
+    plan: 1c-2g
+    branch: codex/eduartifact-staging
+    rootDir: edu_minigame_AI
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: off
+    envVars:
+      - key: ENVIRONMENT
+        value: staging
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: GEMINI_THINKING_LEVEL
+        value: minimal
+
+  - type: web
+    name: eduartifact-api-staging
+    runtime: docker
+    region: singapore
+    plan: 1c-2g
+    numInstances: 1
+    branch: codex/eduartifact-staging
+    rootDir: edu_minigame
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: off
+    healthCheckPath: /actuator/health
+    disk:
+      name: lecture-uploads
+      mountPath: /var/data/uploads
+      sizeGB: 5
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: staging
+      - key: STAGING_SIGNUP_CODE
+        generateValue: true
+      - key: SERVER_PORT
+        value: "10000"
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_DDL_AUTO
+        value: validate
+      - key: DB_HOST
+        fromDatabase:
+          name: eduartifact-postgres-staging
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: eduartifact-postgres-staging
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: eduartifact-postgres-staging
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: eduartifact-postgres-staging
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: eduartifact-postgres-staging
+          property: password
+      - key: PYTHON_HOSTPORT
+        fromService:
+          type: pserv
+          name: eduartifact-ai-staging
+          property: hostport
+
+databases:
+  - name: eduartifact-postgres-staging
+    region: singapore
+    plan: 0.5c-1g
+    postgresMajorVersion: "18"
+    diskSizeGB: 5
+    ipAllowList: []

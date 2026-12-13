@@ -38,28 +38,13 @@ public class GameArtifactController {
      * API tai file bai giang len va tao minigame tu dong bang AI (Gemini).
      */
     @PostMapping(value = "/generate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<GameArtifact>> generateGame(
-            @RequestParam("file") MultipartFile file,
-            @RequestParam("title") String title,
-            @RequestParam(value = "artifactType", defaultValue = "SPEED_QUIZ") String artifactType,
-            @RequestParam(value = "numQuestions", defaultValue = "5") int numQuestions,
-            @RequestParam(value = "timePerQuestion", defaultValue = "15") int timePerQuestion,
-            @RequestParam(value = "difficulty", defaultValue = "Trung binh") String difficulty,
-            @RequestParam(value = "language", defaultValue = "Tieng Viet") String language,
-            @RequestParam(value = "focusArea", defaultValue = "Tong hop kien thuc cot loi") String focusArea
-    ) {
-        log.info("Nhan yeu cau tao game - file={}, title={}, artifactType={}, numQuestions={}, difficulty={}, language={}",
-                file.getOriginalFilename(), title, artifactType, numQuestions, difficulty, language);
-
-        try {
-            GameArtifact artifact = gameArtifactService.generateGameFromLecture(
-                    file, title, artifactType, numQuestions, timePerQuestion, difficulty, language, focusArea);
-            return ResponseEntity.ok(ApiResponse.success("Tao game thanh cong", artifact));
-
-        } catch (IOException e) {
-            log.error("Loi khi luu file bai giang vao may chu: {}", e.getMessage(), e);
-            throw new RuntimeException("Loi khi luu file bai giang vao may chu: " + e.getMessage());
-        }
+    public ResponseEntity<ApiResponse<ArtifactDetailResponse>> generateGame(
+            @Valid @org.springframework.web.bind.annotation.ModelAttribute com.fabulous.edu_minigame.dto.Request.GenerateArtifactRequest request) throws IOException {
+        log.info("Generate artifact type={}", request.getArtifactType());
+        ArtifactDetailResponse artifact = gameArtifactService.generateGameFromLecture(
+                request.getFile(), request.getTitle(), request.getArtifactType(), request.getNumQuestions(),
+                request.getTimePerQuestion(), request.getDifficulty(), request.getLanguage(), request.getFocusArea());
+        return ResponseEntity.ok(ApiResponse.success("Tạo game thành công", artifact));
     }
 
     /**
@@ -92,6 +77,13 @@ public class GameArtifactController {
         log.info("Yeu cau cap nhat artifact ID: {}", id);
         ArtifactDetailResponse updated = gameArtifactService.updateArtifact(id, request);
         return ResponseEntity.ok(ApiResponse.success("Cap nhat artifact thanh cong", updated));
+    }
+
+    /** Validate an unsaved draft for interactive local preview. */
+    @PostMapping("/{id}/preview")
+    public ResponseEntity<ApiResponse<ArtifactDetailResponse>> preview(@PathVariable UUID id,@Valid @RequestBody UpdateArtifactRequest request) {
+        log.info("Preview artifact={}",id);
+        return ResponseEntity.ok(ApiResponse.success("Bản xem thử",gameArtifactService.previewArtifact(id,request)));
     }
 
     /**

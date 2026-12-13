@@ -15,6 +15,8 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class GameSessionHistoryDTO {
+    private String contentVersion;
+    private boolean legacy;
     private String roomCode;
     private String artifactId;
     private String artifactTitle;

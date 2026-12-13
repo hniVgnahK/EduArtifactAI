@@ -28,6 +28,9 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final CustomUserDetailsService userDetailsService;
 
+    @org.springframework.beans.factory.annotation.Value("${app.allowed-origins}")
+    private String allowedOrigins;
+
     // Cấu hình mã hóa mật khẩu (BCrypt)
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -53,12 +56,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
 
-        // ✅ GIẢI PHÁP: Cho phép mọi origin với pattern matching ngrok
-        config.setAllowedOriginPatterns(Arrays.asList(
-                "http://localhost:5173",
-                "http://192.168.1.6:5173",
-                "https://curve-those-viewer.ngrok-free.dev"
-        ));
+        config.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
 
         // Allow all HTTP methods
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
@@ -99,16 +97,23 @@ public class SecurityConfig {
                                 "/api/rooms/{code}",
                                 "/api/rooms/{code}/leaderboard",
                                 "/api/rooms/{code}/questions",
-                                "/api/rooms/participants/*/score",
+                                "/api/rooms/participants/*/state",
+                                "/api/rooms/participants/*/answers",
+                                "/api/rooms/participants/*/draft",
                                 "/ws/**", // ✅ Allow WebSocket handshake
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
+                                "/actuator/health",
                                 "/error"
                         ).permitAll()
                         // Tất cả các request khác phải có Token hợp lệ
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint((request, response, ex) -> writeError(response, 401, "Vui lòng đăng nhập"))
+                        .accessDeniedHandler((request, response, ex) -> writeError(response, 403, "Bạn không có quyền truy cập")))
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // Phi trạng thái
                 .authenticationProvider(authenticationProvider())
                 // Thêm bộ lọc JWT của chúng ta vào trước bộ lọc mặc định của Spring
@@ -116,4 +121,10 @@ public class SecurityConfig {
 
         return http.build();
     }
+    private static void writeError(jakarta.servlet.http.HttpServletResponse response, int status, String message) throws java.io.IOException {
+        response.setStatus(status);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"success\":false,\"message\":\"" + message + "\",\"data\":null,\"timestamp\":\"" + java.time.Instant.now() + "\"}");
+    }
+
 }

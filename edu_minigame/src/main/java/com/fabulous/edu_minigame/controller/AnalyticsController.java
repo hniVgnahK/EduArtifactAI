@@ -64,7 +64,7 @@ public class AnalyticsController {
         log.info("[Analytics] Getting session history for user: {}, page={}, size={}, gameType={}, fromDate={}, toDate={}",
                 auth.getName(), page, size, gameType, fromDate, toDate);
 
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = PageRequest.of(Math.max(0,page), Math.max(1,Math.min(size,100)));
         LocalDateTime fromDateTime = fromDate != null ? fromDate.atStartOfDay() : null;
         LocalDateTime toDateTime = toDate != null ? toDate.atTime(23, 59, 59) : null;
 
@@ -130,39 +130,25 @@ public class AnalyticsController {
      * Xuất báo cáo Excel cho một artifact
      */
     @GetMapping("/artifacts/{artifactId}/export/excel")
-    public ResponseEntity<byte[]> exportArtifactAnalysisExcel(
-            @PathVariable String artifactId,
-            Authentication auth) {
-        log.info("[Analytics] Exporting Excel for artifact: {}, user: {}", 
-                artifactId, auth.getName());
-        
-        byte[] excelData = analyticsService.exportArtifactAnalysisExcelByUsername(
-                artifactId, auth.getName());
-        
-        return ResponseEntity.ok()
-                .header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                .header("Content-Disposition", "attachment; filename=artifact_" + artifactId + "_analysis.xlsx")
-                .body(excelData);
+    public ResponseEntity<ApiResponse<com.fabulous.edu_minigame.dto.Response.FileDownloadResponse>> exportArtifactAnalysisExcel(@PathVariable String artifactId,Authentication auth) {
+        log.info("Export artifact={}",artifactId);
+        byte[] bytes=analyticsService.exportArtifactAnalysisExcelByUsername(artifactId,auth.getName());
+        return ResponseEntity.ok(ApiResponse.success("Báo cáo Excel",com.fabulous.edu_minigame.dto.Response.FileDownloadResponse.of("artifact_"+artifactId+".xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes)));
     }
 
-    /**
-     * GET /api/analytics/sessions/{roomCode}/export/excel
-     * Xuất báo cáo Excel cho một session cụ thể
-     */
+    /** Export a room with its frozen questions, player scores and item statistics. */
     @GetMapping("/sessions/{roomCode}/export/excel")
-    public ResponseEntity<byte[]> exportSessionAnalysisExcel(
-            @PathVariable String roomCode,
-            Authentication auth) {
-        log.info("[Analytics] Exporting Excel for session: {}, user: {}", 
-                roomCode, auth.getName());
-        
-        byte[] excelData = analyticsService.exportSessionAnalysisExcel(
-                roomCode, auth.getName());
-        
-        return ResponseEntity.ok()
-                .header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                .header("Content-Disposition", "attachment; filename=session_" + roomCode + "_analysis.xlsx")
-                .body(excelData);
+    public ResponseEntity<ApiResponse<com.fabulous.edu_minigame.dto.Response.FileDownloadResponse>> exportSessionAnalysisExcel(@PathVariable String roomCode,Authentication auth) {
+        log.info("Export session={}",roomCode);
+        byte[] bytes=analyticsService.exportSessionAnalysisExcel(roomCode,auth.getName());
+        return ResponseEntity.ok(ApiResponse.success("Báo cáo Excel",com.fabulous.edu_minigame.dto.Response.FileDownloadResponse.of("session_"+roomCode+".xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes)));
+    }
+
+    /** Export either player results or question statistics as UTF-8 CSV. */
+    @GetMapping("/sessions/{roomCode}/export/csv")
+    public ResponseEntity<ApiResponse<com.fabulous.edu_minigame.dto.Response.FileDownloadResponse>> exportSessionCsv(@PathVariable String roomCode,@RequestParam(defaultValue="players")String dataset) {
+        log.info("Export CSV session={} dataset={}",roomCode,dataset);
+        return ResponseEntity.ok(ApiResponse.success("Báo cáo CSV",com.fabulous.edu_minigame.dto.Response.FileDownloadResponse.of("session_"+roomCode+"_"+dataset+".csv","text/csv;charset=UTF-8",analyticsService.exportSessionCsv(roomCode,dataset))));
     }
 
     /**

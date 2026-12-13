@@ -18,4 +18,6 @@ public class RegisterRequest {
     @NotBlank(message = "Mat khau khong duoc de trong")
     @Size(min = 6, message = "Mat khau phai co it nhat 6 ky tu")
     private String password;
+
+    private String inviteCode;
 }

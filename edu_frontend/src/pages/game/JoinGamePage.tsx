@@ -1,17 +1,18 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 export default function JoinGamePage() {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const showPin = useLocation().state?.showPin === true;
   const [pin, setPin] = useState('');
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && !showPin) {
       navigate('/dashboard');
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, showPin]);
 
   const handleJoin = () => {
     if (pin.length === 6) {
@@ -43,18 +44,29 @@ export default function JoinGamePage() {
           <span className="text-2xl font-bold text-gray-900">EduArtifact</span>
         </div>
         <div className="flex gap-3">
-          <button
-            onClick={() => navigate('/login')}
-            className="px-6 py-2 text-primary-600 hover:bg-primary-50 rounded-lg font-semibold transition-colors"
-          >
-            Đăng nhập
-          </button>
-          <button
-            onClick={() => navigate('/register')}
-            className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-semibold transition-colors shadow-md"
-          >
-            Đăng ký
-          </button>
+          {isAuthenticated ? (
+            <button
+              onClick={() => navigate('/dashboard')}
+              className="px-6 py-2 text-primary-600 hover:bg-primary-50 rounded-lg font-semibold transition-colors"
+            >
+              Bảng điều khiển
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={() => navigate('/login')}
+                className="px-6 py-2 text-primary-600 hover:bg-primary-50 rounded-lg font-semibold transition-colors"
+              >
+                Đăng nhập
+              </button>
+              <button
+                onClick={() => navigate('/register')}
+                className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-semibold transition-colors shadow-md"
+              >
+                Đăng ký
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -92,7 +104,7 @@ export default function JoinGamePage() {
         {/* Info section */}
         <div className="mt-16 text-center max-w-2xl">
           <p className="text-gray-600 mb-6">
-            Giáo viên sẽ cung cấp mã PIN 6 ký tự (chữ hoặc số) để bạn tham gia
+            Người tạo trò chơi sẽ cung cấp mã PIN 6 ký tự (chữ hoặc số) để bạn tham gia
           </p>
           <div className="flex flex-wrap justify-center gap-4 text-sm text-gray-500">
             <div className="flex items-center gap-2">

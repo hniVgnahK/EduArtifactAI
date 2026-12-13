@@ -12,6 +12,9 @@ import java.util.UUID;
 
 @AllArgsConstructor
 public class CustomUserDetails implements UserDetails {
+    public long getSessionVersion() { return user.getSessionVersion(); }
+    public String getDisplayName() { return user.getUsername(); }
+    public String getRole() { return user.getRole().name(); }
     // Chứa thực thể User từ database của chúng ta
     private final User user;
 
@@ -46,7 +49,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        return user.isEnabled();
     }
 
     @Override
@@ -56,6 +59,6 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return user.isEnabled();
     }
 }

@@ -1,6 +1,6 @@
 ﻿// API Response Types - Mapping from Java Backend
 export interface ApiResponse<T> {
-  status: number;
+  success: boolean;
   message: string;
   data: T;
   timestamp: string;
@@ -35,6 +35,7 @@ export interface GameArtifact {
   artifactType: string;
   contentJson: string;
   lectureTitle?: string;
+  sourceFormat?: 'DOCX' | 'PDF' | 'PPTX' | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -88,6 +89,7 @@ export interface JoinRoomRequest {
 }
 
 export interface JoinRoomResponse {
+  participantToken: string;
   participantId: string;
   playerName: string;
   roomCode: string;
@@ -96,6 +98,7 @@ export interface JoinRoomResponse {
 }
 
 export interface ParticipantScore {
+  serverVerified?: boolean;
   id: string;
   playerName: string;
   score: number;
@@ -135,6 +138,8 @@ export interface ScoreUpdateRequest {
 
 // Speed Quiz Question Structure
 export interface SpeedQuizQuestion {
+  source_refs?: number[];
+  cognitive_level?: string;
   question: string;
   options: string[];
   answer_index: number;
@@ -148,6 +153,7 @@ export interface SpeedQuizGame {
 
 // Matching Game Structure
 export interface MatchingPair {
+  source_refs?: number[];
   id: number;
   term: string;
   definition: string;
@@ -160,6 +166,7 @@ export interface MatchingGame {
 }
 
 export interface CrosswordDraftEntry {
+  source_refs?: number[];
   answer: string;
   clue: string;
 }
@@ -192,6 +199,7 @@ export interface CrosswordDraft {
 }
 
 export interface RegenerateQuestionRequest {
+  draftContentJson?: string;
   questionContext?: string;
   difficulty?: string;
   language?: string;
@@ -227,6 +235,9 @@ export interface SessionHistoryFilter {
 }
 
 export interface GameSessionHistory {
+  hasEnded: boolean;
+  legacy: boolean;
+  contentVersion: string | null;
   roomCode: string;
   artifactId: string;
   artifactTitle: string;
@@ -238,15 +249,25 @@ export interface GameSessionHistory {
 }
 
 export interface QuestionAnalysis {
+  contentVersion: string;
+  unanswered: number;
+  totalParticipants: number;
+  legacy: boolean;
   questionIndex: number;
   questionText: string;
-  correctRate: number;
+  correctRate: number | null;
+  incorrectRate?: number | null;
+  correctAnswers?: number;
+  incorrectAnswers?: number;
+  answerBreakdown?: { label: string; count: number; correct: boolean }[] | null;
   totalAnswers: number;
   answerDistribution: Record<string, number>;
 }
 
 // User Profile Types
 export interface UserProfile {
+  googleLinked?: boolean;
+  hasLocalPassword?: boolean;
   userId: string;
   username: string;
   email: string;

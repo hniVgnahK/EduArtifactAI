@@ -4,6 +4,7 @@ import AiRegenerateButton from './AiRegenerateButton';
 interface PairEditorProps {
   artifactId: string;
   artifactType: string;
+  draftContentJson: string;
   pair: MatchingPair;
   pairNumber: number;
   onChange: (updated: MatchingPair) => void;
@@ -16,6 +17,7 @@ interface PairEditorProps {
 export default function PairEditor({
   artifactId,
   artifactType,
+  draftContentJson,
   pair,
   pairNumber,
   onChange,
@@ -35,6 +37,7 @@ export default function PairEditor({
             artifactId={artifactId}
             questionIndex={pairNumber - 1}
             artifactType={artifactType}
+            draftContentJson={draftContentJson}
             onRegenerated={(newPair) => onChange(newPair as MatchingPair)}
           />
           <button

@@ -1,3 +1,5 @@
+import GameSession from '../../components/game/GameSession';
+import type { GamePreview } from '../../types/gameSession';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { apiService } from '../../services/api';
@@ -23,6 +25,10 @@ export default function ArtifactEditorPage() {
   const navigate = useNavigate();
   const [artifact, setArtifact] = useState<GameArtifact | null>(null);
   const [title, setTitle] = useState('');
+  const [metadata, setMetadata] = useState<Record<string, unknown>>({});
+  const [seconds, setSeconds] = useState(15);
+  const [playingPreview, setPlayingPreview] = useState<GamePreview | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [questions, setQuestions] = useState<SpeedQuizQuestion[]>([]);
   const [pairs, setPairs] = useState<MatchingPair[]>([]);
   const [crosswordSize, setCrosswordSize] = useState(10);
@@ -49,6 +55,8 @@ export default function ArtifactEditorPage() {
       const response = await apiService.getArtifactById(id);
       const data = response.data;
       const parsed = JSON.parse(data.contentJson);
+      setMetadata(parsed);
+      setSeconds(data.artifactType === 'SPEED_QUIZ' ? parsed.timePerQuestion || 15 : parsed.time_limit_seconds || (data.artifactType === 'MATCHING_PAIR' ? 60 : 300));
 
       // AI Service tra ve contentJson nhat quat:
       // - Speed Quiz: {questions: [...]} - co key "questions"
@@ -71,7 +79,7 @@ export default function ArtifactEditorPage() {
       } else if (data.artifactType === 'CROSSWORD') {
         const crossword = parsed as CrosswordContent;
         setCrosswordSize(crossword.size);
-        setCrosswordEntries(crossword.clues.map(({ answer, clue }) => ({ answer, clue })));
+        setCrosswordEntries(crossword.clues.map(({ answer, clue, source_refs }) => ({ answer, clue, source_refs })));
         setCrosswordPreview(crossword);
         setCrosswordPreviewStale(false);
         setQuestions([]);
@@ -90,19 +98,15 @@ export default function ArtifactEditorPage() {
 
   const buildContentJson = (): string => {
     if (artifact?.artifactType === 'SPEED_QUIZ') {
-      return JSON.stringify({ questions });
+      return JSON.stringify({ ...metadata, questions, timePerQuestion: seconds });
     }
     if (artifact?.artifactType === 'MATCHING_PAIR') {
-      return JSON.stringify({ pairs });
+      return JSON.stringify({ ...metadata, pairs, time_limit_seconds: seconds });
     }
     if (artifact?.artifactType === 'CROSSWORD') {
-      return JSON.stringify(crosswordPreview ?? {
-        size: crosswordSize,
-        grid: [],
-        clues: [],
-      });
+      return JSON.stringify({ ...metadata, ...(crosswordPreview ?? { size: crosswordSize, grid: [], clues: [] }), time_limit_seconds: seconds });
     }
-    return JSON.stringify({ questions });
+    return JSON.stringify({ ...metadata, questions, timePerQuestion: seconds });
   };
 
   const handleSave = async () => {
@@ -124,7 +128,7 @@ export default function ArtifactEditorPage() {
       if (artifact?.artifactType === 'CROSSWORD') {
         const rebuilt = JSON.parse(response.data.contentJson) as CrosswordContent;
         setCrosswordPreview(rebuilt);
-        setCrosswordEntries(rebuilt.clues.map(({ answer, clue }) => ({ answer, clue })));
+        setCrosswordEntries(rebuilt.clues.map(({ answer, clue, source_refs }) => ({ answer, clue, source_refs })));
         setCrosswordPreviewStale(false);
       }
       setArtifact(response.data);
@@ -135,6 +139,16 @@ export default function ArtifactEditorPage() {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handlePlayPreview = async () => {
+    if (!id || !artifact) return;
+    setLoadingPreview(true); setError('');
+    try {
+      const data = await apiService.previewArtifact(id, title, buildContentJson(), artifact.artifactType === 'CROSSWORD' ? { size: crosswordSize, entries: crosswordEntries } : undefined);
+      setPlayingPreview({ title, artifactType: artifact.artifactType, source: JSON.parse(data.contentJson) });
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể tạo bản chơi thử'); }
+    finally { setLoadingPreview(false); }
   };
 
   const handleDelete = async () => {
@@ -262,11 +276,12 @@ export default function ArtifactEditorPage() {
     try {
       const response = await apiService.regenerateQuestion(id, index, {
         ...options,
+        draftContentJson: buildContentJson(),
         crossword: { size: crosswordSize, entries: crosswordEntries },
       });
       const preview = JSON.parse(response.data.contentJson) as CrosswordContent;
       setCrosswordPreview(preview);
-      setCrosswordEntries(preview.clues.map(({ answer, clue }) => ({ answer, clue })));
+      setCrosswordEntries(preview.clues.map(({ answer, clue, source_refs }) => ({ answer, clue, source_refs })));
       setCrosswordPreviewStale(false);
       setHasUnsavedChanges(true);
       setSuccess('Da tao lai clue-answer va preview. Hay luu de xac nhan thay doi.');
@@ -412,6 +427,7 @@ export default function ArtifactEditorPage() {
                       key={index}
                       artifactId={id!}
                       artifactType={artifact.artifactType}
+                        draftContentJson={buildContentJson()}
                       question={q}
                       questionNumber={index + 1}
                       onChange={(updated) => handleQuestionChange(index, updated)}
@@ -457,6 +473,7 @@ export default function ArtifactEditorPage() {
                 key={pair.id ?? index}
                 artifactId={id!}
                 artifactType={artifact.artifactType}
+                        draftContentJson={buildContentJson()}
                 pair={pair}
                 pairNumber={index + 1}
                 onChange={(updated) => handlePairChange(index, updated)}
@@ -515,6 +532,13 @@ export default function ArtifactEditorPage() {
                 Cap nhat real-time
               </span>
             </div>
+            <div className="mb-4 space-y-3">
+              <label className="block text-sm font-medium text-on-surface">{artifact.artifactType === 'SPEED_QUIZ' ? 'Giây mỗi câu' : 'Thời lượng game (giây)'}
+                <input type="number" min={artifact.artifactType === 'SPEED_QUIZ' ? 5 : 30} max={artifact.artifactType === 'SPEED_QUIZ' ? 120 : 600} value={seconds} onChange={event => { setSeconds(Number(event.target.value)); setHasUnsavedChanges(true); }} className="mt-1 w-full rounded-xl border border-outline-variant p-3" />
+              </label>
+              <button type="button" disabled={loadingPreview} onClick={() => void handlePlayPreview()} className="w-full rounded-xl bg-primary-container p-3 font-rubik text-on-primary disabled:opacity-50">{loadingPreview ? 'Đang chuẩn bị…' : 'Chạy thử bản nháp'}</button>
+              <p className="text-xs text-on-surface-variant">Nguồn tài liệu: {[...new Set([...questions, ...pairs, ...crosswordEntries].flatMap(item => item.source_refs || []))].sort((a,b) => a-b).map(page => artifact?.sourceFormat === 'DOCX' ? `Phần ${page} (Word)` : `trang/slide ${page}`).join(', ') || 'Chưa có tham chiếu (dữ liệu cũ hoặc tự soạn)'}</p>
+            </div>
             <LivePreview
               artifactType={artifact.artifactType}
               title={title}
@@ -528,11 +552,13 @@ export default function ArtifactEditorPage() {
       </main>
 
       {/* Create Room Modal */}
+      {playingPreview && <div className="fixed inset-0 z-50 overflow-y-auto bg-surface"><GameSession key={JSON.stringify(playingPreview)} roomCode="PREVIEW" participantId="preview" playerName="Người tạo trò chơi" onExit={() => setPlayingPreview(null)} preview={playingPreview} /></div>}
       <CreateRoomModal
         isOpen={showCreateRoomModal}
         onClose={() => setShowCreateRoomModal(false)}
         onConfirm={handleConfirmCreateRoom}
         artifactTitle={title}
+        estimatedSeconds={artifact.artifactType === 'SPEED_QUIZ' ? questions.length * (seconds + 1.5) : seconds}
         isLoading={isCreatingRoom}
       />
     </div>

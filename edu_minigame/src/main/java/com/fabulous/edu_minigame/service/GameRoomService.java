@@ -53,18 +53,6 @@ public interface GameRoomService {
      */
     RoomQuestionsResponse getRoomQuestions(String roomCode);
 
-    /**
-     * Update player score.
-     */
-    ParticipantScoreResponse updateScore(UUID participantId, int scoreIncrease, int newStreak);
-
-    /**
-     * Update player score with optional timeSpent.
-     */
-    ParticipantScoreResponse updateScore(UUID participantId, int scoreIncrease, int newStreak, Integer timeSpent);
-
-    /**
-     * Update player score with optional timeSpent and answer details for Question Analysis tracking.
-     */
-    ParticipantScoreResponse updateScore(UUID participantId, int scoreIncrease, int newStreak, Integer timeSpent, List<AnswerDetail> answers);
+    /** Finish expired rooms, including after a service restart. */
+    void expireRooms();
 }

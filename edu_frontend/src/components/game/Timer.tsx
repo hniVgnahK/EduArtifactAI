@@ -1,39 +1,11 @@
-interface TimerProps {
-  durationSeconds: number;
-  timeLeft: number;
-}
+interface TimerProps { durationSeconds: number; timeLeft: number }
 
-/**
- * Dong ho dem nguoc hien thi thoi gian con lai.
- * - Mau xanh: >50% thoi gian
- * - Mau vang: 20-50% thoi gian
- * - Mau do: <20% thoi gian (canh bao)
- */
+/** Countdown ring follows the existing emerald/amber/magenta design reference. */
 export default function Timer({ durationSeconds, timeLeft }: TimerProps) {
-  const percentage = (timeLeft / durationSeconds) * 100;
-  const colorClass =
-    percentage > 50
-      ? 'text-green-500'
-      : percentage > 20
-        ? 'text-yellow-500'
-        : 'text-red-500';
-  const barColor =
-    percentage > 50 ? 'bg-green-500' : percentage > 20 ? 'bg-yellow-500' : 'bg-red-500';
-
-  return (
-    <div className="w-full">
-      <div className="flex justify-between items-center mb-2">
-        <span className="text-sm font-medium text-gray-600">Time left</span>
-        <span className={`text-3xl font-bold tabular-nums ${colorClass}`}>
-          {timeLeft}s
-        </span>
-      </div>
-      <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
-        <div
-          className={`h-3 rounded-full transition-all duration-1000 ease-linear ${barColor}`}
-          style={{ width: `${percentage}%` }}
-        />
-      </div>
-    </div>
-  );
+  const ratio = Math.max(0, Math.min(1, timeLeft / Math.max(1, durationSeconds)));
+  const color = ratio > 0.5 ? 'text-tertiary' : ratio > 0.25 ? 'text-amber-600' : 'text-secondary';
+  return <div role="timer" aria-label={`${timeLeft} giây còn lại`} className={`relative h-20 w-20 shrink-0 ${color}`}>
+    <svg viewBox="0 0 80 80" className="h-full w-full -rotate-90" aria-hidden="true"><circle cx="40" cy="40" r="34" fill="none" stroke="currentColor" strokeWidth="6" className="opacity-15" /><circle cx="40" cy="40" r="34" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeDasharray={2 * Math.PI * 34} strokeDashoffset={2 * Math.PI * 34 * (1 - ratio)} /></svg>
+    <span className="absolute inset-0 flex items-center justify-center font-rubik text-headline-sm tabular-nums">{timeLeft}s</span>
+  </div>;
 }

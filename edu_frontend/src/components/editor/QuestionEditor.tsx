@@ -5,6 +5,7 @@ import AiRegenerateButton from './AiRegenerateButton';
 interface QuestionEditorProps {
   artifactId: string;
   artifactType: string;
+  draftContentJson: string;
   question: SpeedQuizQuestion;
   questionNumber: number;
   onChange: (updated: SpeedQuizQuestion) => void;
@@ -19,6 +20,7 @@ interface QuestionEditorProps {
 export default function QuestionEditor({
   artifactId,
   artifactType,
+  draftContentJson,
   question,
   questionNumber,
   onChange,
@@ -69,6 +71,7 @@ export default function QuestionEditor({
             artifactId={artifactId}
             questionIndex={questionNumber - 1}
             artifactType={artifactType}
+            draftContentJson={draftContentJson}
             onRegenerated={(newQuestion) => onChange(newQuestion as SpeedQuizQuestion)}
           />
           <button

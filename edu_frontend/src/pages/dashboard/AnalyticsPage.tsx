@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { websocketService } from '../../services/websocket';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardTopBar from '../../components/layout/DashboardTopBar';
 import { apiService } from '../../services/api';
@@ -34,6 +35,10 @@ export default function AnalyticsPage() {
   const [isLoadingStats, setIsLoadingStats] = useState(true);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [isLoadingQuestions, setIsLoadingQuestions] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const exportInProgress = useRef(false);
+  const activeRoom = useRef('');
   const [error, setError] = useState('');
 
   // Load dashboard stats on mount
@@ -93,34 +98,64 @@ export default function AnalyticsPage() {
     try {
       setIsLoadingQuestions(true);
       const response = await apiService.getQuestionAnalysisBySession(roomCode);
-      setQuestionAnalysis(response.data);
+      if (activeRoom.current === roomCode) setQuestionAnalysis(response.data);
     } catch (err: any) {
       console.error('Failed to load question analysis:', err);
-      setError(err.message || 'Failed to load question analysis');
+      if (activeRoom.current === roomCode) setError(err.message || 'Không tải được phân tích câu hỏi.');
     } finally {
-      setIsLoadingQuestions(false);
+      if (activeRoom.current === roomCode) setIsLoadingQuestions(false);
     }
   };
 
+  useEffect(() => {
+    if (!selectedRoomCode) return;
+    let dirty = true, running = false;
+    const markDirty = () => { dirty = true; };
+    const update = async () => {
+      if (!dirty || running) return;
+      dirty = false; running = true;
+      try {
+        const [questions, dashboard] = await Promise.all([apiService.getQuestionAnalysisBySession(selectedRoomCode), apiService.getDashboardStats()]);
+        if (activeRoom.current === selectedRoomCode) {
+          setQuestionAnalysis(questions.data);
+          setStats(dashboard.data);
+        }
+      } catch { dirty = true; }
+      finally { running = false; }
+    };
+    websocketService.on('analytics_updated', markDirty); websocketService.on('subscribed', markDirty); websocketService.on('game_ended', markDirty);
+    websocketService.connect(selectedRoomCode);
+    const timer = setInterval(update, 1000);
+    return () => { clearInterval(timer); websocketService.off('analytics_updated', markDirty); websocketService.off('subscribed', markDirty); websocketService.off('game_ended', markDirty); websocketService.disconnect(); };
+  }, [selectedRoomCode]);
+
   const handleSelectSession = (session: GameSessionHistory) => {
+    activeRoom.current = session.roomCode;
     setSelectedRoomCode(session.roomCode);
     setSelectedSession(session);
     loadQuestionAnalysisBySession(session.roomCode);
   };
 
-  const handleExportSessionAnalysis = async (roomCode: string) => {
+  const handleExportSessionAnalysis = async (roomCode: string, dataset?: 'players' | 'questions') => {
+    if (exportInProgress.current) return;
+    exportInProgress.current = true;
+    setIsExporting(true);
+    setExportError('');
     try {
-      const blob = await apiService.exportSessionAnalysis(roomCode);
+      const blob = dataset ? await apiService.exportSessionCsv(roomCode, dataset) : await apiService.exportSessionAnalysis(roomCode);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `session_${roomCode}_analysis.xlsx`;
+      a.download = dataset ? `session_${roomCode}_${dataset}.csv` : `session_${roomCode}_analysis.xlsx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
-    } catch (err: any) {
-      setError(err.message || 'Failed to export analysis');
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Không xuất được báo cáo. Hãy thử lại.');
+    } finally {
+      exportInProgress.current = false;
+      setIsExporting(false);
     }
   };
 
@@ -511,25 +546,30 @@ export default function AnalyticsPage() {
           <div className="px-6 py-4 border-b border-gray-200">
             <div className="flex justify-between items-center">
               <div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-2">Question Analysis</h3>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">Phân tích câu trả lời</h3>
                 {selectedSession && (
                   <p className="text-sm text-gray-600">
-                    Analyzing session: <span className="font-medium">{selectedSession.roomCode}</span> - {selectedSession.artifactTitle}
+                    {selectedSession.legacy && <strong className="mr-2 text-error">Dữ liệu lịch sử chưa xác minh</strong>} Phiên đang phân tích: <span className="font-medium">{selectedSession.roomCode}</span> - {selectedSession.artifactTitle}
                   </p>
                 )}
               </div>
+              {selectedSession?.gameType === 'MATCHING_PAIR' && <p className="text-sm text-on-surface-variant">Tỷ lệ đúng tính theo lần thử đầu tiên của mỗi người chơi/cặp.</p>}
+              {selectedRoomCode && <div className="flex flex-wrap gap-2"><button disabled={isExporting} className="rounded-xl border border-outline-variant px-3 py-2 text-sm disabled:opacity-50" onClick={() => void handleExportSessionAnalysis(selectedRoomCode, 'players')}>CSV bảng điểm</button><button disabled={isExporting} className="rounded-xl border border-outline-variant px-3 py-2 text-sm disabled:opacity-50" onClick={() => void handleExportSessionAnalysis(selectedRoomCode, 'questions')}>CSV câu hỏi</button></div>}
               {selectedRoomCode && (
                 <button
                   onClick={() => handleExportSessionAnalysis(selectedRoomCode)}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2"
+                  disabled={isExporting}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2 disabled:opacity-50"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
-                  Export Analysis
+                  Xuất Excel
                 </button>
               )}
             </div>
+            {isExporting && <p role="status" className="mt-2 text-sm text-gray-600">Đang xuất…</p>}
+            {exportError && <p role="alert" className="mt-2 text-sm text-error">{exportError}</p>}
           </div>
           <div className="p-6">
             {isLoadingQuestions ? (
@@ -541,36 +581,45 @@ export default function AnalyticsPage() {
             ) : (
               <div className="space-y-4">
                 {questionAnalysis.map((q) => {
-                  const correctPercent = q.correctRate * 100;
-                  const bgColor = correctPercent >= 70 
-                    ? 'bg-green-50 border-green-300' 
-                    : correctPercent >= 41 
-                    ? 'bg-yellow-50 border-yellow-300' 
-                    : 'bg-red-50 border-red-300';
+                  const correctPercent = q.totalAnswers > 0 && q.correctRate != null ? q.correctRate * 100 : null;
+                  const correct = q.correctAnswers ?? Math.round((q.correctRate ?? 0) * q.totalAnswers);
+                  const incorrect = q.incorrectAnswers ?? (q.totalAnswers - correct);
+                  const incorrectPercent = correctPercent === null ? null : (q.incorrectRate ?? incorrect / q.totalAnswers) * 100;
+                  const [cardColor, badgeColor] = correctPercent === null
+                    ? ['bg-gray-50 border-gray-200', 'bg-gray-100 text-gray-700']
+                    : correctPercent >= 70
+                    ? ['bg-green-50 border-green-300', 'bg-green-100 text-green-800']
+                    : correctPercent >= 41
+                    ? ['bg-yellow-50 border-yellow-300', 'bg-yellow-100 text-yellow-800']
+                    : ['bg-red-50 border-red-300', 'bg-red-100 text-red-800'];
                   
                   return (
                     <div
-                      key={q.questionIndex}
-                      className={`border rounded-lg p-4 ${bgColor}`}
+                      key={`${q.contentVersion}-${q.questionIndex}`}
+                      className={`border rounded-lg p-4 ${cardColor}`}
                     >
                       <div className="flex justify-between items-start mb-2">
                         <p className="font-medium text-gray-900">
-                          Question {q.questionIndex + 1}: {q.questionText}
+                          {q.questionText}
                         </p>
-                        <span className={`px-3 py-1 rounded text-sm font-medium ${
-                          correctPercent >= 70
-                            ? 'bg-green-100 text-green-800'
-                            : correctPercent >= 41
-                            ? 'bg-yellow-100 text-yellow-800'
-                            : 'bg-red-100 text-red-800'
-                        }`}>
-                          {correctPercent.toFixed(1)}% correct
+                        <span className={`px-3 py-1 rounded text-sm font-medium ${badgeColor}`}>
+                          {correctPercent === null ? 'Chưa có câu trả lời' : `${correctPercent.toFixed(1)}% đúng trên số đã trả lời`}
                         </span>
                       </div>
-                      <p className="text-sm text-gray-600">Total answers: {q.totalAnswers}</p>
-                      {correctPercent <= 40 && (
+                      <p className="text-sm text-gray-600">Đã trả lời: {q.totalAnswers} / {q.totalParticipants} · Chưa trả lời: {q.unanswered}</p>
+                      {incorrectPercent !== null && <p className="mt-1 text-sm">
+                        {correct} lượt đúng · {incorrect} lượt sai ({incorrectPercent.toFixed(1)}%)
+                      </p>}
+                      {q.answerBreakdown && q.totalAnswers > 0 && <ul className="mt-3 space-y-1 text-sm">
+                        {q.answerBreakdown.map((choice, index) => <li key={index} className="flex justify-between gap-4 rounded-lg bg-white/80 px-3 py-2">
+                          <span className="break-words">{choice.label}{choice.correct && <strong className="ml-2 text-green-800">Đáp án đúng</strong>}</span>
+                          <span className="shrink-0">{choice.count} lượt</span>
+                        </li>)}
+                      </ul>}
+                      {q.legacy && <p className="mt-2 text-sm text-gray-600">Dữ liệu cũ thiếu bản lưu đáp án để hiển thị phân bố.</p>}
+                      {correctPercent !== null && correctPercent <= 40 && (
                         <p className="text-sm text-red-600 mt-2">
-                          ⚠️ This question has a low correct rate. Consider reviewing the content or rephrasing the question.
+                          Tỷ lệ đúng thấp. Hãy xem lại nội dung hoặc cách diễn đạt câu hỏi.
                         </p>
                       )}
                     </div>

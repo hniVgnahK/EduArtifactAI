@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from datetime import datetime, timezone
@@ -6,6 +7,7 @@ from typing import Annotated, Any, List
 from fastapi import APIRouter, UploadFile, File, HTTPException, Form
 from pydantic import ValidationError
 
+from app.schemas.contracts import ApiResponse
 from app.schemas.ai_schemas import (
     AIMinigameResponse,
     CrosswordPreviewResponse,
@@ -17,6 +19,7 @@ from app.schemas.ai_schemas import (
     MatchingPair,
 )
 from app.services.ai_service import (
+    GeminiRequestError,
     generate_minigame_from_text,
     generate_matching_game_from_text,
     generate_crossword_from_text,
@@ -25,7 +28,7 @@ from app.services.ai_service import (
     regenerate_speedquiz_question,
     regenerate_matching_pair,
 )
-from app.services.document_service import extract_text_from_file
+from app.services.document_service import DocumentError, extract_text_from_file
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +55,7 @@ def _parse_existing_items(raw_json: str, wrapper_key: str) -> List[Any]:
     raise ValueError(f"JSON danh sach hien co phai la mang hoac object co key '{wrapper_key}'")
 
 
-@router.post("/generate", response_model=AIMinigameResponse)
+@router.post("/generate", response_model=ApiResponse[AIMinigameResponse])
 async def generate_artifact(
     file: UploadFile = File(...),
     # Nhan them cac bien Form tu may chu Java gui sang (kem gia tri mac dinh an toan)
@@ -61,7 +64,7 @@ async def generate_artifact(
     difficulty: str = Form("Trung bình"),
     language: str = Form("Tiếng Việt"),
     focus_area: str = Form("Tổng hợp kiến thức cốt lõi")
-):
+) -> ApiResponse[AIMinigameResponse]:
     """
     API nhan file bai giang va cac cau hinh tuy chon de tao Speed Quiz.
 
@@ -88,25 +91,27 @@ async def generate_artifact(
             language=language,
             focus_area=focus_area,
         )
-        return ai_result
+        return ApiResponse(message="Tạo game thành công", data=AIMinigameResponse(**ai_result))
 
+    except (GeminiRequestError, DocumentError):
+        raise
     except ValueError as ve:
         logger.warning("Validation loi: %s", ve)
         raise HTTPException(status_code=400, detail=str(ve))
 
     except Exception as e:
         logger.exception("Loi khi xu ly AI: %s", e)
-        raise HTTPException(status_code=500, detail=f"Loi khi xu ly AI: {str(e)}")
+        raise HTTPException(status_code=500, detail="Dịch vụ AI không xử lý được yêu cầu")
 
 
-@router.post("/generate/matching", response_model=AIMinigameResponse)
+@router.post("/generate/matching", response_model=ApiResponse[AIMinigameResponse])
 async def generate_matching_artifact(
     file: UploadFile = File(...),
     num_pairs: int = Form(6),
     difficulty: str = Form("Trung bình"),
     language: str = Form("Tiếng Việt"),
     focus_area: str = Form("Tổng hợp kiến thức cốt lõi")
-):
+) -> ApiResponse[AIMinigameResponse]:
     """
     API nhan file bai giang de tao Matching Game (Ghep cap Thuật ngữ - Định nghĩa).
 
@@ -132,25 +137,27 @@ async def generate_matching_artifact(
             language=language,
             focus_area=focus_area,
         )
-        return ai_result
+        return ApiResponse(message="Tạo game thành công", data=AIMinigameResponse(**ai_result))
 
+    except (GeminiRequestError, DocumentError):
+        raise
     except ValueError as ve:
         logger.warning("Validation loi: %s", ve)
         raise HTTPException(status_code=400, detail=str(ve))
 
     except Exception as e:
         logger.exception("Loi khi xu ly Matching Game AI: %s", e)
-        raise HTTPException(status_code=500, detail=f"Loi khi xu ly AI: {str(e)}")
+        raise HTTPException(status_code=500, detail="Dịch vụ AI không xử lý được yêu cầu")
 
 
-@router.post("/generate/crossword", response_model=AIMinigameResponse)
+@router.post("/generate/crossword", response_model=ApiResponse[AIMinigameResponse])
 async def generate_crossword_artifact(
     file: UploadFile = File(...),
     grid_size: int = Form(10),
     difficulty: str = Form("Trung bình"),
     language: str = Form("Tiếng Việt"),
     focus_area: str = Form("Tổng hợp kiến thức cốt lõi")
-):
+) -> ApiResponse[AIMinigameResponse]:
     """
     API nhan file bai giang de tao Crossword Game (O chu).
 
@@ -187,15 +194,17 @@ async def generate_crossword_artifact(
             language=language,
             focus_area=focus_area,
         )
-        return ai_result
+        return ApiResponse(message="Tạo game thành công", data=AIMinigameResponse(**ai_result))
 
+    except (GeminiRequestError, DocumentError):
+        raise
     except ValueError as ve:
         logger.warning("Validation loi: %s", ve)
         raise HTTPException(status_code=400, detail=str(ve))
 
     except Exception as e:
         logger.exception("Loi khi xu ly Crossword AI: %s", e)
-        raise HTTPException(status_code=500, detail=f"Loi khi xu ly AI: {str(e)}")
+        raise HTTPException(status_code=500, detail="Dịch vụ AI không xử lý được yêu cầu")
 
 
 @router.post("/crossword/rebuild", response_model=CrosswordPreviewResponse)
@@ -209,7 +218,7 @@ async def rebuild_crossword_artifact(
         len(request.entries),
     )
     try:
-        preview = rebuild_crossword_preview(request)
+        preview = await asyncio.to_thread(rebuild_crossword_preview, request)
         return CrosswordPreviewResponse(
             message="Dung lai Crossword thanh cong",
             data=preview,
@@ -238,6 +247,8 @@ async def regenerate_crossword_artifact(
             data=preview,
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
+    except (GeminiRequestError, DocumentError):
+        raise
     except (ValidationError, ValueError) as exc:
         logger.warning("Regenerate Crossword khong hop le: %s", exc)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -246,7 +257,7 @@ async def regenerate_crossword_artifact(
         raise HTTPException(status_code=500, detail="Khong the regenerate Crossword") from exc
 
 
-@router.post("/speedquiz/regenerate", response_model=AIQuestion)
+@router.post("/speedquiz/regenerate", response_model=ApiResponse[AIQuestion])
 async def regenerate_speedquiz_question_endpoint(
     file: Annotated[UploadFile, File()],
     question_index: Annotated[int, Form()],
@@ -254,7 +265,7 @@ async def regenerate_speedquiz_question_endpoint(
     question_context: Annotated[str, Form()] = "",
     difficulty: Annotated[str, Form()] = "Trung binh",
     language: Annotated[str, Form()] = "Tieng Viet",
-) -> AIQuestion:
+) -> ApiResponse[AIQuestion]:
     """
     Regenerate 1 cau hoi Speed Quiz tu Lecture.
     
@@ -285,8 +296,10 @@ async def regenerate_speedquiz_question_endpoint(
         )
         
         question = await regenerate_speedquiz_question(text_content, request)
-        return question
+        return ApiResponse(message="Sinh lại thành công", data=question)
         
+    except (GeminiRequestError, DocumentError):
+        raise
     except (ValidationError, ValueError) as exc:
         logger.warning("Regenerate Speed Quiz khong hop le: %s", exc)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -295,7 +308,7 @@ async def regenerate_speedquiz_question_endpoint(
         raise HTTPException(status_code=500, detail="Khong the regenerate Speed Quiz question") from exc
 
 
-@router.post("/matching/regenerate", response_model=MatchingPair)
+@router.post("/matching/regenerate", response_model=ApiResponse[MatchingPair])
 async def regenerate_matching_pair_endpoint(
     file: Annotated[UploadFile, File()],
     pair_index: Annotated[int, Form()],
@@ -303,7 +316,7 @@ async def regenerate_matching_pair_endpoint(
     question_context: Annotated[str, Form()] = "",
     difficulty: Annotated[str, Form()] = "Trung binh",
     language: Annotated[str, Form()] = "Tieng Viet",
-) -> MatchingPair:
+) -> ApiResponse[MatchingPair]:
     """
     Regenerate 1 cap tu Matching Pair tu Lecture.
     
@@ -334,8 +347,10 @@ async def regenerate_matching_pair_endpoint(
         )
         
         pair = await regenerate_matching_pair(text_content, request)
-        return pair
+        return ApiResponse(message="Sinh lại thành công", data=pair)
         
+    except (GeminiRequestError, DocumentError):
+        raise
     except (ValidationError, ValueError) as exc:
         logger.warning("Regenerate Matching Pair khong hop le: %s", exc)
         raise HTTPException(status_code=400, detail=str(exc)) from exc

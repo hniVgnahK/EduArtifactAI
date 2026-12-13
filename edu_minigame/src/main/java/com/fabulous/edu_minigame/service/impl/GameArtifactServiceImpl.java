@@ -1,664 +1,245 @@
 package com.fabulous.edu_minigame.service.impl;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fabulous.edu_minigame.dto.Request.CrosswordDraftEntryRequest;
-import com.fabulous.edu_minigame.dto.Request.CrosswordRegenerateDraftRequest;
-import com.fabulous.edu_minigame.dto.Request.CrosswordRebuildRequest;
-import com.fabulous.edu_minigame.dto.Request.RegenerateQuestionRequest;
-import com.fabulous.edu_minigame.dto.Request.UpdateArtifactRequest;
-import com.fabulous.edu_minigame.dto.Response.AiGameResponse;
-import com.fabulous.edu_minigame.dto.Response.ArtifactDetailResponse;
-import com.fabulous.edu_minigame.dto.Response.ArtifactListResponse;
-import com.fabulous.edu_minigame.entity.GameArtifact;
-import com.fabulous.edu_minigame.entity.Lecture;
-import com.fabulous.edu_minigame.entity.User;
-import com.fabulous.edu_minigame.exception.CrosswordValidationException;
-import com.fabulous.edu_minigame.exception.ResourceNotFoundException;
-import com.fabulous.edu_minigame.repository.GameArtifactRepository;
-import com.fabulous.edu_minigame.repository.LectureRepository;
-import com.fabulous.edu_minigame.repository.UserRepository;
-import com.fabulous.edu_minigame.service.GameArtifactService;
+import com.fasterxml.jackson.databind.*;
+import com.fasterxml.jackson.databind.node.*;
+import com.fabulous.edu_minigame.dto.Request.*;
+import com.fabulous.edu_minigame.dto.Response.*;
+import com.fabulous.edu_minigame.entity.*;
+import com.fabulous.edu_minigame.exception.*;
+import com.fabulous.edu_minigame.repository.*;
+import com.fabulous.edu_minigame.service.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
-
-import java.io.File;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
+import java.nio.file.*;
+import java.time.Duration;
+import java.util.*;
+import java.util.concurrent.TimeoutException;
 
-/**
- * Game artifact service implementation.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class GameArtifactServiceImpl implements GameArtifactService {
+    private static final String AI_TIMEOUT_MESSAGE = "Dịch vụ AI mất quá nhiều thời gian xử lý. Vui lòng thử lại.";
     private final LectureRepository lectureRepository;
     private final GameArtifactRepository gameArtifactRepository;
     private final UserRepository userRepository;
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
-
-    @Value("${file.upload-dir}")
-    private String uploadDir;
-
-    @Value("${python.api.url}")
-    private String pythonApiUrl;
-
-    @Value("${python.api.matching-url}")
-    private String pythonMatchingApiUrl;
-
-    @Value("${python.api.crossword-url}")
-    private String pythonCrosswordApiUrl;
-
-    @Value("${python.api.crossword-rebuild-url}")
-    private String pythonCrosswordRebuildUrl;
-
-    @Value("${python.api.crossword-regenerate-url}")
-    private String pythonCrosswordRegenerateUrl;
-
-    @Value("${python.api.speedquiz-regenerate-url}")
-    private String pythonSpeedquizRegenerateUrl;
-
-    @Value("${python.api.matching-regenerate-url}")
-    private String pythonMatchingRegenerateUrl;
+    private final AccessService access;
+    private final GameContentService contentService;
+    private final TemplateService templates;
+    @Value("${file.upload-dir}") private String uploadDir;
+    @Value("${python.api.url}") private String pythonApiUrl;
+    @Value("${python.api.matching-url}") private String pythonMatchingApiUrl;
+    @Value("${python.api.crossword-url}") private String pythonCrosswordApiUrl;
+    @Value("${python.api.crossword-rebuild-url}") private String pythonCrosswordRebuildUrl;
+    @Value("${python.api.crossword-regenerate-url}") private String pythonCrosswordRegenerateUrl;
+    @Value("${python.api.speedquiz-regenerate-url}") private String pythonSpeedquizRegenerateUrl;
+    @Value("${python.api.matching-regenerate-url}") private String pythonMatchingRegenerateUrl;
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public GameArtifact generateGameFromLecture(
-            MultipartFile file, String title, String artifactType, int numQuestions, int timePerQuestion,
-            String difficulty, String language, String focusArea) throws IOException {
-
-        log.info("Bat dau tao game tu file bai giang: title={}, artifactType={}, numQuestions={}, difficulty={}, language={}",
-                title, artifactType, numQuestions, difficulty, language);
-
-        Lecture savedLecture = saveLectureLocally(file, title);
-        log.info("Da luu lecture: id={}, filePath={}", savedLecture.getId(), savedLecture.getFilePath());
-
-        AiGameResponse aiResponse = callPythonAiService(
-                savedLecture.getFilePath(), file.getOriginalFilename(), artifactType,
-                numQuestions, timePerQuestion, difficulty, language, focusArea);
-        log.info("AI tra ve ket qua: title={}, artifactType={}",
-                aiResponse.getTitle(), aiResponse.getArtifactType());
-
-        GameArtifact gameArtifact = new GameArtifact();
-        gameArtifact.setTitle(aiResponse.getTitle());
-        gameArtifact.setArtifactType(aiResponse.getArtifactType());
-        gameArtifact.setContentJson(aiResponse.getContentJson());
-        gameArtifact.setLecture(savedLecture);
-
-        GameArtifact savedArtifact = gameArtifactRepository.save(gameArtifact);
-        log.info("Tao game thanh cong - artifact ID: {}", savedArtifact.getId());
-
-        return savedArtifact;
-    }
-
-    private Lecture saveLectureLocally(MultipartFile file, String title) throws IOException {
-        Path uploadPath = Paths.get(uploadDir);
-        if (!Files.exists(uploadPath)) {
-            Files.createDirectories(uploadPath);
+    @Transactional(rollbackFor=Exception.class)
+    public ArtifactDetailResponse generateGameFromLecture(MultipartFile file, String title, String artifactType, int numQuestions, int timePerQuestion, String difficulty, String language, String focusArea) throws IOException {
+        templates.requireEnabled(artifactType);
+        User user=access.currentUser();
+        String original=Paths.get(Objects.requireNonNullElse(file.getOriginalFilename(), "")).getFileName().toString();
+        String extension=original.toLowerCase(Locale.ROOT);
+        if (!(extension.endsWith(".pdf") || extension.endsWith(".pptx") || extension.endsWith(".docx"))) {
+            throw new IllegalArgumentException("Chỉ hỗ trợ PDF, PPTX và DOCX. Hãy chuyển tệp .ppt hoặc .doc sang định dạng mới.");
         }
-
-        String uniqueFileName = UUID.randomUUID().toString() + "_" + file.getOriginalFilename();
-        Path filePath = uploadPath.resolve(uniqueFileName);
-
-        file.transferTo(new File(filePath.toAbsolutePath().toString()));
-
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        String currentEmail = authentication.getName();
-        User currentUser = userRepository.findByEmail(currentEmail)
-                .orElseThrow(() -> new IllegalArgumentException("Khong tim thay nguoi dung hien tai"));
-
-        Lecture lecture = new Lecture();
-        lecture.setTitle(title);
-        lecture.setFilePath(filePath.toString());
-        lecture.setUser(currentUser);
-
-        return lectureRepository.save(lecture);
-    }
-
-    private AiGameResponse callPythonAiService(
-            String filePath, String originalFileName, String artifactType, int numQuestions, int timePerQuestion,
-            String difficulty, String language, String focusArea) throws IOException {
-
-        // Xac dinh endpoint Python dua tren artifactType
-        String pythonEndpoint;
-        if ("MATCHING_PAIR".equals(artifactType)) {
-            pythonEndpoint = pythonMatchingApiUrl;
-            log.info("Routing to Matching Game endpoint: {}", pythonEndpoint);
-        } else if ("CROSSWORD".equals(artifactType)) {
-            pythonEndpoint = pythonCrosswordApiUrl;
-            log.info("Routing to Crossword Game endpoint: {}", pythonEndpoint);
-        } else {
-            pythonEndpoint = pythonApiUrl; // Default: Speed Quiz
-            log.info("Routing to Speed Quiz endpoint: {}", pythonEndpoint);
+        if (file.isEmpty() || file.getSize()>50L*1024*1024) {
+            throw new IllegalArgumentException("Tài liệu phải có dung lượng từ 1 byte đến 50 MB");
         }
-
-        byte[] fileBytes = Files.readAllBytes(Paths.get(filePath));
-
-        org.springframework.core.io.ByteArrayResource resource = new org.springframework.core.io.ByteArrayResource(fileBytes) {
-            @Override
-            public String getFilename() {
-                return originalFileName;
-            }
-        };
-
-        org.springframework.http.client.MultipartBodyBuilder builder = new org.springframework.http.client.MultipartBodyBuilder();
-        builder.part("file", resource);
-        
-        // Route parameters dua tren artifactType
-        if ("MATCHING_PAIR".equals(artifactType)) {
-            builder.part("num_pairs", numQuestions); // numQuestions duoc dung cho num_pairs
-            builder.part("difficulty", difficulty);
-            builder.part("language", language);
-            builder.part("focus_area", focusArea);
-        } else if ("CROSSWORD".equals(artifactType)) {
-            // grid_size duoc tinh tu numQuestions: 5-8 -> 10, 9-11 -> 12, 12+ -> 15
-            int gridSize = numQuestions <= 8 ? 10 : (numQuestions <= 11 ? 12 : 15);
-            builder.part("grid_size", gridSize);
-            builder.part("difficulty", difficulty);
-            builder.part("language", language);
-            builder.part("focus_area", focusArea);
-        } else {
-            // Speed Quiz
-            builder.part("num_questions", numQuestions);
-            builder.part("time_per_question", timePerQuestion);
-            builder.part("difficulty", difficulty);
-            builder.part("language", language);
-            builder.part("focus_area", focusArea);
-        }
-
+        Path directory=Paths.get(uploadDir).toAbsolutePath().normalize();
+        Files.createDirectories(directory);
+        Path target=directory.resolve(UUID.randomUUID()+"_"+original).normalize();
+        if (!target.startsWith(directory)) throw new IllegalArgumentException("Tên file không hợp lệ");
+        log.info("Generate artifact type={} count={}",artifactType,numQuestions);
+        file.transferTo(target);
         try {
-            return webClient.post()
-                    .uri(pythonEndpoint)
-                    .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
-                    .body(org.springframework.web.reactive.function.BodyInserters.fromMultipartData(builder.build()))
-                    .retrieve()
-                    .bodyToMono(AiGameResponse.class)
-                    .block();
-        } catch (Exception e) {
-            log.error("Loi khi goi Python AI Service tai URL={}: {}", pythonEndpoint, e.getMessage(), e);
-            throw e;
+            MultipartBodyBuilder body=fileBody(target);
+            body.part("difficulty",difficulty); body.part("language",language); body.part("focus_area",focusArea);
+            String endpoint;
+            if (artifactType.equals("MATCHING_PAIR")) { endpoint=pythonMatchingApiUrl; body.part("num_pairs",numQuestions); }
+            else if (artifactType.equals("CROSSWORD")) { endpoint=pythonCrosswordApiUrl; body.part("grid_size",numQuestions<=8?10:numQuestions<=11?12:15); }
+            else { endpoint=pythonApiUrl; body.part("num_questions",numQuestions); body.part("time_per_question",timePerQuestion); }
+            JsonNode result=postForm(endpoint,body);
+            ObjectNode generated=contentService.normalize(artifactType,result.path("contentJson").asText());
+            if(!artifactType.equals("SPEED_QUIZ"))generated.put("time_limit_seconds",templates.list().stream().filter(t->t.artifactType().equals(artifactType)).findFirst().orElseThrow().defaultSeconds());
+            String normalized=generated.toString();
+            Lecture lecture=new Lecture(); lecture.setTitle(title); lecture.setFilePath(target.toString()); lecture.setUser(user);
+            lecture=lectureRepository.save(lecture);
+            GameArtifact artifact=new GameArtifact(); artifact.setTitle(title); artifact.setArtifactType(artifactType); artifact.setContentJson(normalized); artifact.setLecture(lecture);
+            return detail(gameArtifactRepository.save(artifact),normalized);
+        } catch (Exception ex) {
+            Files.deleteIfExists(target);
+            throw ex;
         }
     }
 
-    @Override
-    @Transactional(readOnly = true)
+    @Override @Transactional(readOnly=true)
     public List<ArtifactListResponse> getArtifactsByCurrentUser() {
-        String currentEmail = getCurrentUserEmail();
-        User currentUser = userRepository.findByEmail(currentEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Khong tim thay nguoi dung"));
-
-        List<GameArtifact> artifacts = gameArtifactRepository.findByLectureUserOrderByCreatedAtDesc(currentUser);
-        log.info("Lay {} artifacts cho nguoi dung {}", artifacts.size(), currentEmail);
-
-        return artifacts.stream()
-                .map(this::mapToListResponse)
-                .collect(Collectors.toList());
+        return gameArtifactRepository.findByLectureUserOrderByCreatedAtDesc(access.currentUser()).stream().filter(a->!a.isArchived()).map(a->ArtifactListResponse.builder().id(a.getId()).title(a.getTitle()).artifactType(a.getArtifactType()).lectureTitle(a.getLecture().getTitle()).createdAt(a.getCreatedAt()).build()).toList();
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public ArtifactDetailResponse getArtifactById(UUID artifactId) {
-        log.info("Lay chi tiet artifact ID: {}", artifactId);
-
-        GameArtifact artifact = gameArtifactRepository.findById(artifactId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Khong tim thay artifact voi ID: " + artifactId));
-
-        return mapToDetailResponse(artifact);
+    private GameArtifact owned(UUID id) {
+        GameArtifact artifact=gameArtifactRepository.findById(id).filter(a->!a.isArchived()).orElseThrow(()->new ResourceNotFoundException("Không tìm thấy trò chơi"));
+        access.requireArtifactOwner(artifact);
+        return artifact;
     }
 
-    @Override
-    @Transactional
-    public ArtifactDetailResponse updateArtifact(UUID artifactId, UpdateArtifactRequest request) {
-        log.info("Cap nhat artifact ID: {}", artifactId);
-
-        GameArtifact artifact = gameArtifactRepository.findById(artifactId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Khong tim thay artifact voi ID: " + artifactId));
-
-        String validatedContentJson = request.getContentJson();
-        if ("CROSSWORD".equals(artifact.getArtifactType())) {
-            if (request.getCrossword() == null) {
-                throw new CrosswordValidationException("Du lieu ban nhap Crossword khong duoc de trong");
-            }
-            validatedContentJson = callPythonCrosswordRebuild(request.getCrossword());
-        }
-
-        artifact.setTitle(request.getTitle());
-        artifact.setContentJson(validatedContentJson);
-
-        GameArtifact saved = gameArtifactRepository.save(artifact);
-        log.info("Cap nhat artifact thanh cong - ID: {}", artifactId);
-
-        return mapToDetailResponse(saved);
+    @Override @Transactional(readOnly=true)
+    public ArtifactDetailResponse getArtifactById(UUID id) {
+        GameArtifact artifact=owned(id);
+        return detail(artifact,contentService.normalize(artifact.getArtifactType(),artifact.getContentJson()).toString());
     }
 
-    @Override
-    @Transactional
-    public void deleteArtifact(UUID artifactId) {
-        log.info("Xoa artifact ID: {}", artifactId);
-
-        if (!gameArtifactRepository.existsById(artifactId)) {
-            throw new ResourceNotFoundException("Khong tim thay artifact voi ID: " + artifactId);
-        }
-
-        gameArtifactRepository.deleteById(artifactId);
-        log.info("Xoa artifact thanh cong - ID: {}", artifactId);
+    @Override @Transactional
+    public ArtifactDetailResponse updateArtifact(UUID id, UpdateArtifactRequest request) {
+        GameArtifact artifact=owned(id);
+        String normalized=validateDraft(artifact,request);
+        artifact.setTitle(request.getTitle()); artifact.setContentJson(normalized);
+        log.info("Save artifact id={}",id);
+        return detail(gameArtifactRepository.save(artifact),normalized);
     }
 
-    @Override
-    @Transactional
-    public ArtifactDetailResponse regenerateSingleQuestion(UUID artifactId, int questionIndex, RegenerateQuestionRequest request) {
-        log.info("Sinh lai cau hoi {} cho artifact ID: {}", questionIndex, artifactId);
+    @Override @Transactional(readOnly=true)
+    public ArtifactDetailResponse previewArtifact(UUID id,UpdateArtifactRequest request) {
+        GameArtifact artifact=owned(id);log.info("Preview artifact id={}",id);
+        ArtifactDetailResponse result=detail(artifact,validateDraft(artifact,request));result.setTitle(request.getTitle());return result;
+    }
 
-        GameArtifact artifact = gameArtifactRepository.findById(artifactId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Khong tim thay artifact voi ID: " + artifactId));
+    private String validateDraft(GameArtifact artifact,UpdateArtifactRequest request) {
+        ObjectNode content;
+        if (artifact.getArtifactType().equals("CROSSWORD")) {
+            if(request.getCrossword()==null) throw new CrosswordValidationException("Thiếu bản nháp Crossword");
+            content=readObject(request.getContentJson());
+            ObjectNode rebuilt=(ObjectNode)postJson(pythonCrosswordRebuildUrl,request.getCrossword());
+            content.setAll(rebuilt);
+        } else content=readObjectOrQuiz(request.getContentJson(),artifact.getArtifactType());
+        return contentService.normalize(artifact.getArtifactType(),content.toString()).toString();
+    }
 
-        if ("CROSSWORD".equals(artifact.getArtifactType())) {
-            if (request.getCrossword() == null) {
-                throw new CrosswordValidationException("Du lieu ban nhap Crossword khong duoc de trong");
-            }
-            validateCrosswordRegenerateDraft(request.getCrossword(), questionIndex);
-            String previewContentJson = callPythonCrosswordRegenerate(
-                    artifact.getLecture().getFilePath(), questionIndex, request);
-            log.info(
-                    "Regenerate preview Crossword thanh cong, khong ghi database - artifact ID: {}, index: {}",
-                    artifactId, questionIndex);
-            return mapToPreviewResponse(artifact, previewContentJson);
-        }
+    @Override @Transactional
+    public void deleteArtifact(UUID id) {
+        GameArtifact artifact=owned(id);
+        // Keep referenced lectures and room history after removing a game from the teacher library.
+        artifact.setArchived(true); gameArtifactRepository.save(artifact);
+        log.info("Archive artifact id={}",id);
+    }
 
+    @Override @Transactional(readOnly=true)
+    public ArtifactDetailResponse regenerateSingleQuestion(UUID id,int index,RegenerateQuestionRequest request) {
+        GameArtifact artifact=owned(id);
+        templates.requireEnabled(artifact.getArtifactType());
+        ObjectNode content=readObjectOrQuiz(request.getDraftContentJson()!=null?request.getDraftContentJson():artifact.getContentJson(),artifact.getArtifactType());
         try {
-            String newQuestionJson;
-            
-            // Goi endpoint regenerate tuong ung theo artifactType
-            if ("SPEED_QUIZ".equals(artifact.getArtifactType())) {
-                newQuestionJson = callPythonSpeedQuizRegenerate(
-                        artifact.getLecture().getFilePath(),
-                        questionIndex,
-                        artifact.getContentJson(),
-                        request
-                );
-            } else if ("MATCHING_PAIR".equals(artifact.getArtifactType())) {
-                newQuestionJson = callPythonMatchingPairRegenerate(
-                        artifact.getLecture().getFilePath(),
-                        questionIndex,
-                        artifact.getContentJson(),
-                        request
-                );
+            MultipartBodyBuilder body=fileBody(Paths.get(artifact.getLecture().getFilePath()));
+            String difficulty=Objects.requireNonNullElse(request.getDifficulty(),"medium"), language=Objects.requireNonNullElse(request.getLanguage(),"vi");
+            if(artifact.getArtifactType().equals("CROSSWORD")) {
+                if(request.getCrossword()==null || index<0 || index>=request.getCrossword().getEntries().size()) throw new CrosswordValidationException("Bản nháp hoặc vị trí Crossword không hợp lệ");
+                Map<String,Object> draft=new LinkedHashMap<>();
+                draft.put("size",request.getCrossword().getSize()); draft.put("entries",request.getCrossword().getEntries()); draft.put("entry_index",index);
+                draft.put("question_context",Objects.requireNonNullElse(request.getQuestionContext(),"")); draft.put("difficulty",difficulty); draft.put("language",language);
+                body.part("draft_json",objectMapper.writeValueAsString(draft));
+                content.setAll((ObjectNode)postForm(pythonCrosswordRegenerateUrl,body));
             } else {
-                // Default fallback (khong nen xay ra)
-                throw new RuntimeException("Unknown artifact type: " + artifact.getArtifactType());
+                String key=artifact.getArtifactType().equals("SPEED_QUIZ")?"questions":"pairs";
+                JsonNode items=content.path(key);
+                if(!items.isArray() || index<0 || index>=items.size()) throw new IllegalArgumentException("Vị trí câu hỏi không hợp lệ");
+                body.part(key.equals("questions")?"question_index":"pair_index",index);
+                body.part(key.equals("questions")?"existing_questions_json":"existing_pairs_json",content.toString());
+                body.part("difficulty",difficulty); body.part("language",language); body.part("question_context",Objects.requireNonNullElse(request.getQuestionContext(),""));
+                ObjectNode replacement=(ObjectNode)postForm(key.equals("questions")?pythonSpeedquizRegenerateUrl:pythonMatchingRegenerateUrl,body);
+                if(key.equals("pairs")) replacement.set("id",items.get(index).get("id"));
+                ((ArrayNode)items).set(index,replacement);
             }
+            log.info("Regenerate preview artifact={} index={}",id,index);
+            return detail(artifact,contentService.normalize(artifact.getArtifactType(),content.toString()).toString());
+        } catch(IOException ex) { throw new AiServiceException("Không thể đọc tài liệu gốc",ex); }
+    }
 
-            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-            com.fasterxml.jackson.databind.JsonNode contentNode = mapper.readTree(artifact.getContentJson());
-            log.debug("[DEBUG] contentJson hien tai: {}", artifact.getContentJson());
-            log.debug("[DEBUG] contentNode.isArray(): {}", contentNode.isArray());
-            log.debug("[DEBUG] artifactType: {}", artifact.getArtifactType());
+    private MultipartBodyBuilder fileBody(Path file) throws IOException {
+        byte[] bytes=Files.readAllBytes(file);
+        MultipartBodyBuilder body=new MultipartBodyBuilder();
+        body.part("file",new ByteArrayResource(bytes) { @Override public String getFilename() { return file.getFileName().toString(); } });
+        return body;
+    }
 
-            // Python tra truc tiep 1 object (AIQuestion hoac MatchingPair), khong boc AiGameResponse
-            com.fasterxml.jackson.databind.JsonNode newQuestionNode = mapper.readTree(newQuestionJson);
-            log.debug("[DEBUG] AI response regenerate: {}", newQuestionJson);
-            log.info("[DEBUG] newQuestionNode isArray={}, isObject={}", 
-                newQuestionNode.isArray(), 
-                newQuestionNode.isObject());
-            if (newQuestionNode.isObject()) {
-                java.util.List<String> fields = new java.util.ArrayList<>();
-                newQuestionNode.fieldNames().forEachRemaining(fields::add);
-                log.info("[DEBUG] newQuestionNode fields: {}", fields);
-            }
-            log.debug("[DEBUG] newQuestionNode.isArray(): {}", newQuestionNode.isArray());
+    private JsonNode postForm(String url,MultipartBodyBuilder body) {
+        try {
+            return unwrap(webClient.post().uri(url).contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(BodyInserters.fromMultipartData(body.build())).retrieve().bodyToMono(String.class)
+                    .timeout(Duration.ofSeconds(130)).block());
+        } catch (Exception ex) {
+            throw aiFailure(ex);
+        }
+    }
 
-            if ("SPEED_QUIZ".equals(artifact.getArtifactType())) {
-                com.fasterxml.jackson.databind.node.ArrayNode questionsArray;
-                if (contentNode.isArray()) {
-                    questionsArray = (com.fasterxml.jackson.databind.node.ArrayNode) contentNode;
-                    log.debug("[DEBUG] Su dung contentNode truc tiep (raw array), size: {}", questionsArray.size());
-                } else if (contentNode.has("questions") && contentNode.get("questions").isArray()) {
-                    questionsArray = (com.fasterxml.jackson.databind.node.ArrayNode) contentNode.get("questions");
-                    log.debug("[DEBUG] Su dung contentNode.questions, size: {}", questionsArray.size());
-                } else {
-                    log.error("[DEBUG] Khong tim thay mang cau hoi - contentJson format khong hop le");
-                    throw new RuntimeException("Khong tim thay mang cau hoi trong contentJson");
+    private AiServiceException aiFailure(Exception ex) {
+        if (ex instanceof WebClientResponseException response) {
+            if (response.getStatusCode().value() == 400 && "true".equals(response.getHeaders().getFirst("X-Document-Error"))) {
+                String message = "Không đọc được tài liệu. Hãy kiểm tra định dạng hoặc tải tệp khác.";
+                try {
+                    String detail = objectMapper.readTree(response.getResponseBodyAsString()).path("message").asText();
+                    if (!detail.isBlank() && detail.length() <= 400) message = detail;
+                } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
+                    // Keep the safe fallback if the upstream response is malformed.
                 }
-
-                if (questionIndex >= 0 && questionIndex < questionsArray.size()) {
-                    log.debug("[DEBUG] questionIndex {} hop le, bat dau thay the", questionIndex);
-                    com.fasterxml.jackson.databind.JsonNode newQ;
-                    if (newQuestionNode.isArray()) {
-                        newQ = newQuestionNode.get(0);
-                        log.debug("[DEBUG] Lay tu newQuestionNode[0]");
-                    } else if (newQuestionNode.has("questions")) {
-                        newQ = newQuestionNode.get("questions").get(0);
-                        log.debug("[DEBUG] Lay tu newQuestionNode.questions[0]");
-                    } else {
-                        newQ = newQuestionNode;
-                        log.debug("[DEBUG] Lay newQuestionNode truc tiep (raw object)");
-                    }
-                    log.debug("[DEBUG] Cau hoi moi: {}", newQ);
-                    questionsArray.set(questionIndex, newQ);
-                    log.debug("[DEBUG] Da set cau hoi moi tai index {}", questionIndex);
-                } else {
-                    log.warn("[DEBUG] questionIndex {} khong hop le (size: {})", questionIndex, questionsArray.size());
-                }
-            
-            log.debug("[DEBUG] Final contentNode sau khi update: {}", mapper.writeValueAsString(contentNode));
-            } else if ("MATCHING_PAIR".equals(artifact.getArtifactType())) {
-                if (contentNode.has("pairs") && contentNode.get("pairs").isArray()) {
-                    com.fasterxml.jackson.databind.node.ArrayNode pairsArray =
-                            (com.fasterxml.jackson.databind.node.ArrayNode) contentNode.get("pairs");
-                    if (questionIndex >= 0 && questionIndex < pairsArray.size()) {
-                        com.fasterxml.jackson.databind.JsonNode newPair = newQuestionNode.has("pairs")
-                                ? newQuestionNode.get("pairs").get(0)
-                                : newQuestionNode;
-                        // Python tra id tam (=1), giu id cu de khong lech thu tu/ID cua bo cap
-                        com.fasterxml.jackson.databind.node.ObjectNode newPairObject =
-                                ((com.fasterxml.jackson.databind.node.ObjectNode) newPair).deepCopy();
-                        com.fasterxml.jackson.databind.JsonNode oldId = pairsArray.get(questionIndex).get("id");
-                        if (oldId != null) {
-                            newPairObject.set("id", oldId);
-                        }
-                        pairsArray.set(questionIndex, newPairObject);
-                    }
-                }
+                return new AiServiceException(HttpStatus.BAD_REQUEST, message, ex);
             }
-
-            artifact.setContentJson(mapper.writeValueAsString(contentNode));
-            GameArtifact saved = gameArtifactRepository.save(artifact);
-            log.info("Sinh lai cau hoi thanh cong - artifact ID: {}, questionIndex: {}", artifactId, questionIndex);
-
-            return mapToDetailResponse(saved);
-        } catch (Exception e) {
-            log.error("Loi khi parse/update contentJson: {}", e.getMessage(), e);
-            throw new RuntimeException("Loi khi cap nhat cau hoi: " + e.getMessage());
+            return switch (response.getStatusCode().value()) {
+                case 429 -> new AiServiceException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Dịch vụ AI đã chạm giới hạn yêu cầu. Vui lòng thử lại sau.", ex);
+                case 503 -> new AiServiceException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Dịch vụ AI đang quá tải. Vui lòng thử lại sau ít phút.", ex);
+                case 408, 504 -> new AiServiceException(HttpStatus.GATEWAY_TIMEOUT, AI_TIMEOUT_MESSAGE, ex);
+                default -> new AiServiceException("AI không tạo được nội dung hợp lệ. Vui lòng thử lại.", ex);
+            };
         }
+        Throwable cause = NestedExceptionUtils.getMostSpecificCause(ex);
+        if (cause instanceof TimeoutException || cause instanceof io.netty.handler.timeout.TimeoutException
+                || cause instanceof io.netty.channel.ConnectTimeoutException) {
+            return new AiServiceException(HttpStatus.GATEWAY_TIMEOUT, AI_TIMEOUT_MESSAGE, ex);
+        }
+        return new AiServiceException("AI không tạo được nội dung hợp lệ. Vui lòng thử lại.", ex);
     }
 
-    private void validateCrosswordRegenerateDraft(
-            CrosswordRegenerateDraftRequest draft, int selectedIndex) {
-        if (draft.getSize() == null || !Set.of(10, 12, 15).contains(draft.getSize())) {
-            throw new CrosswordValidationException("Crossword size phai la 10, 12 hoac 15");
-        }
-        if (draft.getEntries() == null || draft.getEntries().size() < 2) {
-            throw new CrosswordValidationException("Crossword phai co it nhat 2 clue-answer");
-        }
-        if (selectedIndex < 0 || selectedIndex >= draft.getEntries().size()) {
-            throw new CrosswordValidationException("Vi tri clue-answer can regenerate khong hop le");
-        }
-
-        Set<String> answers = new HashSet<>();
-        for (int index = 0; index < draft.getEntries().size(); index++) {
-            if (index == selectedIndex) {
-                continue;
-            }
-            CrosswordDraftEntryRequest entry = draft.getEntries().get(index);
-            if (entry == null) {
-                throw new CrosswordValidationException("Clue-answer khong duoc de trong");
-            }
-            String answer = entry.getAnswer() == null
-                    ? ""
-                    : entry.getAnswer().replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
-            String clue = entry.getClue() == null ? "" : entry.getClue().trim();
-            if (answer.length() < 3 || answer.length() > 12 || !answer.matches("^[\\p{L}]+$")) {
-                throw new CrosswordValidationException(
-                        "Cac answer khac muc dang regenerate phai gom 3-12 chu cai");
-            }
-            if (clue.length() < 5) {
-                throw new CrosswordValidationException(
-                        "Cac clue khac muc dang regenerate phai co it nhat 5 ky tu");
-            }
-            if (!answers.add(answer)) {
-                throw new CrosswordValidationException("Cac answer khong duoc trung nhau");
-            }
-        }
+    private JsonNode postJson(String url,Object body) {
+        try { return unwrap(webClient.post().uri(url).contentType(MediaType.APPLICATION_JSON).bodyValue(body).retrieve().bodyToMono(String.class).block(Duration.ofSeconds(130))); }
+        catch(Exception ex) { throw new CrosswordValidationException("Không thể dựng đủ ô chữ từ bản nháp",ex); }
     }
 
-    private String callPythonCrosswordRebuild(CrosswordRebuildRequest request) {
-        try {
-            String responseBody = webClient.post()
-                    .uri(pythonCrosswordRebuildUrl)
-                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                    .bodyValue(request)
-                    .retrieve()
-                    .bodyToMono(String.class)
-                    .block();
-            return extractCrosswordPreview(responseBody);
-        } catch (Exception e) {
-            log.error("Strict rebuild Crossword that bai: {}", e.getMessage(), e);
-            throw new CrosswordValidationException(
-                    "Khong the dung lai luoi Crossword. Hay kiem tra cac dap an va thu lai.", e);
-        }
+    private JsonNode unwrap(String response) throws IOException {
+        JsonNode envelope=objectMapper.readTree(response);
+        if(!envelope.path("success").asBoolean() || envelope.path("data").isNull() || envelope.path("data").isMissingNode()) throw new IOException("Invalid AI envelope");
+        return envelope.get("data");
     }
 
-    private String callPythonCrosswordRegenerate(
-            String filePath, int questionIndex, RegenerateQuestionRequest request) {
-        try {
-            byte[] fileBytes = Files.readAllBytes(Paths.get(filePath));
-            org.springframework.core.io.ByteArrayResource resource =
-                    new org.springframework.core.io.ByteArrayResource(fileBytes) {
-                        @Override
-                        public String getFilename() {
-                            return Paths.get(filePath).getFileName().toString();
-                        }
-                    };
-
-            Map<String, Object> draft = new LinkedHashMap<>();
-            draft.put("size", request.getCrossword().getSize());
-            draft.put("entries", request.getCrossword().getEntries());
-            draft.put("entry_index", questionIndex);
-            draft.put("question_context", request.getQuestionContext() == null ? "" : request.getQuestionContext());
-            draft.put("difficulty", request.getDifficulty() == null ? "Trung binh" : request.getDifficulty());
-            draft.put("language", request.getLanguage() == null ? "Tieng Viet" : request.getLanguage());
-
-            org.springframework.http.client.MultipartBodyBuilder builder =
-                    new org.springframework.http.client.MultipartBodyBuilder();
-            builder.part("file", resource);
-            builder.part("draft_json", objectMapper.writeValueAsString(draft));
-
-            String responseBody = webClient.post()
-                    .uri(pythonCrosswordRegenerateUrl)
-                    .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
-                    .body(org.springframework.web.reactive.function.BodyInserters.fromMultipartData(builder.build()))
-                    .retrieve()
-                    .bodyToMono(String.class)
-                    .block();
-            return extractCrosswordPreview(responseBody);
-        } catch (CrosswordValidationException e) {
-            throw e;
-        } catch (Exception e) {
-            log.error("Regenerate preview Crossword that bai: {}", e.getMessage(), e);
-            throw new CrosswordValidationException(
-                    "Khong the sinh lai clue-answer hoac dung luoi preview.", e);
-        }
+    private ObjectNode readObject(String json) {
+        try { JsonNode result=objectMapper.readTree(json); if(!result.isObject()) throw new IllegalArgumentException("Nội dung phải là JSON object"); return (ObjectNode)result; }
+        catch(IOException ex) { throw new IllegalArgumentException("JSON không hợp lệ",ex); }
     }
-
-    private String extractCrosswordPreview(String responseBody) throws IOException {
-        if (responseBody == null || responseBody.isBlank()) {
-            throw new CrosswordValidationException("Python AI khong tra ve preview Crossword");
-        }
-        JsonNode response = objectMapper.readTree(responseBody);
-        if (!response.path("success").asBoolean(false) || response.path("data").isMissingNode()) {
-            throw new CrosswordValidationException("Python AI tra ve preview Crossword khong hop le");
-        }
-        return objectMapper.writeValueAsString(response.get("data"));
+    private ObjectNode readObjectOrQuiz(String json,String type) {
+        try { JsonNode result=objectMapper.readTree(json); if(result.isArray() && type.equals("SPEED_QUIZ")) { ObjectNode node=objectMapper.createObjectNode();node.set("questions",result);return node; } return readObject(json); }
+        catch(IOException ex) { throw new IllegalArgumentException("JSON không hợp lệ",ex); }
     }
-
-    private String callPythonSpeedQuizRegenerate(
-            String filePath, int questionIndex, String existingContentJson, RegenerateQuestionRequest request) throws IOException {
-        log.info("Goi Python regenerate Speed Quiz question - index: {}", questionIndex);
-        
-        try {
-            byte[] fileBytes = Files.readAllBytes(Paths.get(filePath));
-            org.springframework.core.io.ByteArrayResource resource = 
-                    new org.springframework.core.io.ByteArrayResource(fileBytes) {
-                        @Override
-                        public String getFilename() {
-                            return Paths.get(filePath).getFileName().toString();
-                        }
-                    };
-
-            org.springframework.http.client.MultipartBodyBuilder builder = 
-                    new org.springframework.http.client.MultipartBodyBuilder();
-            builder.part("file", resource);
-            builder.part("question_index", questionIndex);
-            builder.part("existing_questions_json", existingContentJson);
-            builder.part("question_context", request.getQuestionContext() != null ? request.getQuestionContext() : "");
-            builder.part("difficulty", request.getDifficulty() != null ? request.getDifficulty() : "Trung binh");
-            builder.part("language", request.getLanguage() != null ? request.getLanguage() : "Tieng Viet");
-
-            log.debug("Calling Python endpoint: {}", pythonSpeedquizRegenerateUrl);
-            String responseBody = webClient.post()
-                    .uri(pythonSpeedquizRegenerateUrl)
-                    .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
-                    .body(org.springframework.web.reactive.function.BodyInserters.fromMultipartData(builder.build()))
-                    .retrieve()
-                    .bodyToMono(String.class)
-                    .block();
-            log.info("[RESPONSE] Python regenerate Speed Quiz response: {}", responseBody);
-            return responseBody;
-        } catch (Exception e) {
-            log.error("Loi khi goi Python regenerate Speed Quiz tai URL={}: {}", 
-                    pythonSpeedquizRegenerateUrl, e.getMessage(), e);
-            throw e;
-        }
-    }
-
-    private String callPythonMatchingPairRegenerate(
-            String filePath, int pairIndex, String existingContentJson, RegenerateQuestionRequest request) throws IOException {
-        log.info("Goi Python regenerate Matching Pair - index: {}", pairIndex);
-        
-        try {
-            byte[] fileBytes = Files.readAllBytes(Paths.get(filePath));
-            org.springframework.core.io.ByteArrayResource resource = 
-                    new org.springframework.core.io.ByteArrayResource(fileBytes) {
-                        @Override
-                        public String getFilename() {
-                            return Paths.get(filePath).getFileName().toString();
-                        }
-                    };
-
-            org.springframework.http.client.MultipartBodyBuilder builder = 
-                    new org.springframework.http.client.MultipartBodyBuilder();
-            builder.part("file", resource);
-            builder.part("pair_index", pairIndex);
-            builder.part("existing_pairs_json", existingContentJson);
-            builder.part("question_context", request.getQuestionContext() != null ? request.getQuestionContext() : "");
-            builder.part("difficulty", request.getDifficulty() != null ? request.getDifficulty() : "Trung binh");
-            builder.part("language", request.getLanguage() != null ? request.getLanguage() : "Tieng Viet");
-
-            log.debug("Calling Python endpoint: {}", pythonMatchingRegenerateUrl);
-            String responseBody = webClient.post()
-                    .uri(pythonMatchingRegenerateUrl)
-                    .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
-                    .body(org.springframework.web.reactive.function.BodyInserters.fromMultipartData(builder.build()))
-                    .retrieve()
-                    .bodyToMono(String.class)
-                    .block();
-            log.info("[RESPONSE] Python regenerate Matching Pair response: {}", responseBody);
-            return responseBody;
-        } catch (Exception e) {
-            log.error("Loi khi goi Python regenerate Matching Pair tai URL={}: {}", 
-                    pythonMatchingRegenerateUrl, e.getMessage(), e);
-            throw e;
-        }
-    }
-
-    private AiGameResponse callPythonAiServiceForRegenerate(
-            String filePath, String title, int numQuestions, int timePerQuestion,
-            String difficulty, String language, String focusArea) throws IOException {
-
-        // Deprecated: Use callPythonSpeedQuizRegenerate() or callPythonMatchingPairRegenerate() instead
-        // This method is kept for backward compatibility but should not be used for new code
-        byte[] fileBytes = Files.readAllBytes(Paths.get(filePath));
-
-        org.springframework.core.io.ByteArrayResource resource = new org.springframework.core.io.ByteArrayResource(fileBytes) {
-            @Override
-            public String getFilename() {
-                return Paths.get(filePath).getFileName().toString();
-            }
-        };
-
-        org.springframework.http.client.MultipartBodyBuilder builder = new org.springframework.http.client.MultipartBodyBuilder();
-        builder.part("file", resource);
-        builder.part("num_questions", numQuestions);
-        builder.part("time_per_question", timePerQuestion);
-        builder.part("difficulty", difficulty);
-        builder.part("language", language);
-        builder.part("focus_area", focusArea);
-
-        try {
-            return webClient.post()
-                    .uri(pythonApiUrl)
-                    .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
-                    .body(org.springframework.web.reactive.function.BodyInserters.fromMultipartData(builder.build()))
-                    .retrieve()
-                    .bodyToMono(AiGameResponse.class)
-                    .block();
-        } catch (Exception e) {
-            log.error("Loi khi goi Python AI Service cho regenerate: {}", e.getMessage(), e);
-            throw e;
-        }
-    }
-
-    private String getCurrentUserEmail() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return authentication.getName();
-    }
-
-    private ArtifactDetailResponse mapToDetailResponse(GameArtifact artifact) {
-        return ArtifactDetailResponse.builder()
-                .id(artifact.getId())
-                .title(artifact.getTitle())
-                .artifactType(artifact.getArtifactType())
-                .contentJson(artifact.getContentJson())
-                .lectureTitle(artifact.getLecture().getTitle())
-                .createdAt(artifact.getCreatedAt())
-                .updatedAt(artifact.getUpdatedAt())
-                .build();
-    }
-
-    private ArtifactDetailResponse mapToPreviewResponse(
-            GameArtifact artifact, String previewContentJson) {
-        return ArtifactDetailResponse.builder()
-                .id(artifact.getId())
-                .title(artifact.getTitle())
-                .artifactType(artifact.getArtifactType())
-                .contentJson(previewContentJson)
-                .lectureTitle(artifact.getLecture().getTitle())
-                .createdAt(artifact.getCreatedAt())
-                .updatedAt(artifact.getUpdatedAt())
-                .build();
-    }
-
-    private ArtifactListResponse mapToListResponse(GameArtifact artifact) {
-        return ArtifactListResponse.builder()
-                .id(artifact.getId())
-                .title(artifact.getTitle())
-                .artifactType(artifact.getArtifactType())
-                .lectureTitle(artifact.getLecture().getTitle())
-                .createdAt(artifact.getCreatedAt())
-                .build();
+    private ArtifactDetailResponse detail(GameArtifact artifact,String content) {
+        String filePath = Objects.toString(artifact.getLecture().getFilePath(), "").toLowerCase(Locale.ROOT);
+        String sourceFormat = filePath.endsWith(".docx") ? "DOCX" : filePath.endsWith(".pdf") ? "PDF" : filePath.endsWith(".pptx") ? "PPTX" : null;
+        return ArtifactDetailResponse.builder().id(artifact.getId()).title(artifact.getTitle()).artifactType(artifact.getArtifactType()).contentJson(content).lectureTitle(artifact.getLecture().getTitle()).sourceFormat(sourceFormat).createdAt(artifact.getCreatedAt()).updatedAt(artifact.getUpdatedAt()).build();
     }
 }

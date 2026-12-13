@@ -35,6 +35,8 @@ import java.util.UUID;
 public class GameRoomController {
     private final GameRoomService gameRoomService;
     private final ExportService exportService;
+    private final com.fabulous.edu_minigame.service.PlayerGameService playerGameService;
+    private final com.fabulous.edu_minigame.service.AccessService access;
 
     /**
      * Tao phong choi moi. Chi giang vien (da dang nhap) moi co quyen tao.
@@ -102,23 +104,30 @@ public class GameRoomController {
         return ResponseEntity.ok(ApiResponse.success("Lay bang xep hang thanh cong", response));
     }
 
-    /**
-     * Cap nhat diem cho nguoi tham gia (internal API cho WebSocket).
-     */
-    @PostMapping("/participants/{participantId}/score")
-    public ResponseEntity<ApiResponse<ParticipantScoreResponse>> updateScore(
-            @PathVariable java.util.UUID participantId,
-            @RequestBody com.fabulous.edu_minigame.dto.Request.ScoreUpdateRequest scoreUpdate) {
-        int scoreIncrease = scoreUpdate.getScoreIncrease() != null ? scoreUpdate.getScoreIncrease() : 0;
-        int newStreak = scoreUpdate.getNewStreak() != null ? scoreUpdate.getNewStreak() : 0;
-        Integer timeSpent = scoreUpdate.getTimeSpent();
-        java.util.List<com.fabulous.edu_minigame.dto.Request.AnswerDetail> answers = scoreUpdate.getAnswers();
-        
-        log.debug("Cap nhat diem participant {} - increase={}, streak={}, timeSpent={}, answersCount={}", 
-                  participantId, scoreIncrease, newStreak, timeSpent, answers != null ? answers.size() : 0);
-        
-        ParticipantScoreResponse response = gameRoomService.updateScore(participantId, scoreIncrease, newStreak, timeSpent, answers);
-        return ResponseEntity.ok(ApiResponse.success("Cap nhat diem thanh cong", response));
+    /** Restore authorized player progress and server deadlines. */
+    @GetMapping("/participants/{id}/state")
+    public ResponseEntity<ApiResponse<com.fabulous.edu_minigame.dto.Response.PlayerStateResponse>> playerState(
+            @PathVariable UUID id, @org.springframework.web.bind.annotation.RequestHeader("X-Participant-Token") String token) {
+        log.debug("Read player state id={}",id);
+        return ResponseEntity.ok(ApiResponse.success("Trạng thái lượt chơi",playerGameService.state(id,token)));
+    }
+
+    /** Submit choices for server-side grading; repeated submission IDs are safe to retry. */
+    @PostMapping("/participants/{id}/answers")
+    public ResponseEntity<ApiResponse<com.fabulous.edu_minigame.dto.Response.PlayerStateResponse>> answer(
+            @PathVariable UUID id, @org.springframework.web.bind.annotation.RequestHeader("X-Participant-Token") String token,
+            @Valid @RequestBody com.fabulous.edu_minigame.dto.Request.SubmitAnswerRequest request) {
+        log.debug("Submit answer participant={}",id);
+        return ResponseEntity.ok(ApiResponse.success("Đã nhận bài",playerGameService.submit(id,token,request)));
+    }
+
+    /** Save crossword cells so a disconnect or timeout does not lose the draft. */
+    @org.springframework.web.bind.annotation.PutMapping("/participants/{id}/draft")
+    public ResponseEntity<ApiResponse<com.fabulous.edu_minigame.dto.Response.PlayerStateResponse>> draft(
+            @PathVariable UUID id, @org.springframework.web.bind.annotation.RequestHeader("X-Participant-Token") String token,
+            @Valid @RequestBody com.fabulous.edu_minigame.dto.Request.SubmitAnswerRequest request) {
+        log.debug("Save crossword draft participant={}",id);
+        return ResponseEntity.ok(ApiResponse.success("Đã lưu nháp",playerGameService.saveDraft(id,token,request)));
     }
 
     /**
@@ -137,29 +146,9 @@ public class GameRoomController {
      * Chi giang vien (owner) moi co quyen export.
      */
     @GetMapping("/{code}/export")
-    public ResponseEntity<byte[]> exportRoomResults(@PathVariable String code) {
-        log.info("Yeu cau export ket qua phong - code={}", code);
-        
-        // Get current teacher ID from SecurityContext
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        UUID teacherId = UUID.fromString(authentication.getName());
-        
-        try {
-            byte[] excelFile = exportService.exportGameRoomResults(code, teacherId);
-            
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
-            headers.setContentDispositionFormData("attachment", "game_room_" + code + "_results.xlsx");
-            headers.setContentLength(excelFile.length);
-            
-            log.info("Export thanh cong phong {} - file size: {} bytes", code, excelFile.length);
-            return ResponseEntity.ok()
-                    .headers(headers)
-                    .body(excelFile);
-                    
-        } catch (IOException e) {
-            log.error("Loi khi export phong {}", code, e);
-            return ResponseEntity.internalServerError().build();
-        }
+    public ResponseEntity<ApiResponse<com.fabulous.edu_minigame.dto.Response.FileDownloadResponse>> exportRoomResults(@PathVariable String code) throws IOException {
+        log.info("Export room code={}",code);
+        byte[] bytes=exportService.exportGameRoomResults(code,access.currentUser().getId());
+        return ResponseEntity.ok(ApiResponse.success("Xuất kết quả",com.fabulous.edu_minigame.dto.Response.FileDownloadResponse.of("room_"+code+".xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes)));
     }
 }

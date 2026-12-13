@@ -18,6 +18,7 @@ public class ArtifactDetailResponse {
     private String artifactType;
     private String contentJson;
     private String lectureTitle;
+    private String sourceFormat;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

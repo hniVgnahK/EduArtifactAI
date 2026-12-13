@@ -28,6 +28,7 @@ export default function DashboardPage() {
             <span className="text-3xl font-bold text-gray-900">EduArtifact</span>
           </div>
           <div className="flex items-center gap-unit-md">
+            {user?.role === 'ADMIN' && <button onClick={() => navigate('/admin')} className="rounded-xl bg-primary-fixed px-4 py-2 text-primary">Quản trị</button>}
             <button
               onClick={() => navigate('/profile')}
               className="hidden rounded-xl bg-surface-container px-unit-md py-unit-xs font-jakarta text-label-md text-on-surface transition hover:bg-surface-container-high sm:inline"

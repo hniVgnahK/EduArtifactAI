@@ -6,6 +6,7 @@ interface CreateRoomModalProps {
   onConfirm: (maxPlayers: number, timeLimitSeconds: number) => void;
   artifactTitle: string;
   isLoading?: boolean;
+  estimatedSeconds?: number;
 }
 
 /**
@@ -19,11 +20,12 @@ export default function CreateRoomModal({
   onConfirm,
   artifactTitle,
   isLoading = false,
+  estimatedSeconds,
 }: CreateRoomModalProps) {
   const [maxPlayers, setMaxPlayers] = useState<number>(30);
   const [timeLimitSeconds, setTimeLimitSeconds] = useState<number>(300);
 
-  // Backend validation: maxPlayers 2-50, timeLimitSeconds 30-600
+  // Backend validation: maxPlayers 2-100, timeLimitSeconds 30-600
 
   if (!isOpen) return null;
 
@@ -68,7 +70,7 @@ export default function CreateRoomModal({
             <input
               type="range"
               min="2"
-              max="50"
+              max="100"
               step="1"
               value={maxPlayers}
               onChange={(e) => setMaxPlayers(Number(e.target.value))}
@@ -77,7 +79,7 @@ export default function CreateRoomModal({
             />
             <div className="flex justify-between font-jakarta text-body-sm text-on-surface-variant mt-unit-2xs">
               <span>2</span>
-              <span>50</span>
+              <span>100</span>
             </div>
           </div>
 
@@ -107,6 +109,7 @@ export default function CreateRoomModal({
           </div>
         </div>
 
+        {estimatedSeconds && estimatedSeconds > timeLimitSeconds ? <p role="status" className="px-unit-lg pb-unit-md text-sm text-error">Bộ câu hỏi cần khoảng {estimatedSeconds}s, dài hơn giới hạn phòng {timeLimitSeconds}s. Một số câu có thể chưa được trả lời khi phòng kết thúc.</p> : null}
         {/* Footer Actions */}
         <div className="p-unit-lg bg-surface-container-low flex gap-unit-sm">
           <button

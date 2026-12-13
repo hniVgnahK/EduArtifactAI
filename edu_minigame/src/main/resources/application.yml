@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: edu_minigame
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:edu_minigame_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: ${DB_DDL_AUTO:update}
+    show-sql: false
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 55MB
+server:
+  port: ${SERVER_PORT:8080}
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: 86400000
+file:
+  upload-dir: ${UPLOAD_DIR:./uploads}
+app:
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173}
+  google-client-id: ${GOOGLE_CLIENT_ID:}
+  auth-public-url: ${AUTH_PUBLIC_URL:}
+  resend-api-key: ${RESEND_API_KEY:}
+  resend-from: ${RESEND_FROM:}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+python:
+  api:
+    base-url: ${PYTHON_BASE_URL:http://${PYTHON_HOSTPORT:localhost:8000}}
+    url: ${PYTHON_API_URL:${python.api.base-url}/api/ai/generate}
+    matching-url: ${PYTHON_MATCHING_API_URL:${python.api.base-url}/api/ai/generate/matching}
+    crossword-url: ${PYTHON_CROSSWORD_API_URL:${python.api.base-url}/api/ai/generate/crossword}
+    crossword-rebuild-url: ${PYTHON_CROSSWORD_REBUILD_URL:${python.api.base-url}/api/ai/crossword/rebuild}
+    crossword-regenerate-url: ${PYTHON_CROSSWORD_REGENERATE_URL:${python.api.base-url}/api/ai/crossword/regenerate}
+    speedquiz-regenerate-url: ${PYTHON_SPEEDQUIZ_REGENERATE_URL:${python.api.base-url}/api/ai/speedquiz/regenerate}
+    matching-regenerate-url: ${PYTHON_MATCHING_REGENERATE_URL:${python.api.base-url}/api/ai/matching/regenerate}

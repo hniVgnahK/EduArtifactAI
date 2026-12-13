@@ -62,7 +62,7 @@ export default function StatsSection() {
 
           <div className="rounded-xl bg-green-50 p-unit-lg">
             <div className="text-display-sm font-rubik text-green-700">{stats.totalStudentsParticipated}</div>
-            <div className="font-jakarta text-body-md text-green-600 mt-unit-2xs">Học sinh tham gia</div>
+            <div className="font-jakarta text-body-md text-green-600 mt-unit-2xs">Lượt tham gia</div>
           </div>
 
           <div className="rounded-xl bg-orange-50 p-unit-lg">

@@ -1,20 +1,26 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import GoogleSignInButton from '../../components/auth/GoogleSignInButton';
+import { useSignupPolicy } from '../../hooks/useSignupPolicy';
 
 export default function RegisterPage() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
+  const { policy, policyLoadFailed } = useSignupPolicy();
+  const inviteRequired = policy?.inviteRequired ?? null;
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const { register } = useAuth();
+  const { register, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inviteRequired === null || isLoading) return;
     setError('');
 
     if (password !== confirmPassword) {
@@ -30,17 +36,13 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      await register(username, email, password);
+      await register(username, email, password, inviteRequired ? inviteCode : undefined);
       navigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đăng ký thất bại');
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleGoogleRegister = () => {
-    alert('Tính năng đăng ký Google sẽ sớm ra mắt!');
   };
 
   return (
@@ -61,39 +63,28 @@ export default function RegisterPage() {
             Tạo tài khoản mới
           </h1>
           <p className="text-gray-600">
-            Bắt đầu tạo mini-game tương tác trong vài phút
+            Tạo tài khoản Người tạo trò chơi để thiết kế minigame và mở phòng chơi.
           </p>
         </div>
 
         {/* Main card */}
         <div className="bg-white rounded-2xl p-8 shadow-xl border border-outline-variant">
-          {/* Social Sign-Up Button */}
-          <div className="mb-6">
-            <button
-              type="button"
-              onClick={handleGoogleRegister}
-              className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-white hover:bg-gray-50 border-2 border-gray-300 text-gray-700 font-semibold shadow-sm transition-all"
-            >
-              <svg className="w-5 h-5" viewBox="0 0 24 24">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-              </svg>
-              Đăng ký với Google
-            </button>
-          </div>
-
-          {/* Divider */}
-          <div className="relative my-6 flex items-center justify-center">
-            <div className="w-full h-px bg-gray-300"></div>
-            <span className="absolute px-4 bg-white text-sm text-gray-500 uppercase tracking-wide">
-              hoặc đăng ký bằng email
-            </span>
-          </div>
-
+          {policy?.googleClientId && !policy.inviteRequired && (
+            <div className="mb-6 space-y-4">
+              <GoogleSignInButton clientId={policy.googleClientId} mode="register" onCredential={async (credential) => {
+                await loginWithGoogle(credential);
+                navigate('/dashboard');
+              }} />
+              <p className="text-center text-sm text-gray-600">Hoặc đăng ký bằng email</p>
+            </div>
+          )}
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-5">
+            {policyLoadFailed && (
+              <p role="alert" className="text-sm text-red-700">
+                Không tải được cấu hình đăng ký. Vui lòng tải lại trang để thử lại.
+              </p>
+            )}
             {error && (
               <div className="bg-red-50 border-2 border-red-500 text-red-700 px-4 py-3 rounded-xl text-sm">
                 {error}
@@ -179,13 +170,30 @@ export default function RegisterPage() {
               />
             </div>
 
+            {inviteRequired && (
+              <div>
+                <label htmlFor="inviteCode" className="block text-sm font-semibold text-gray-900 mb-2">
+                  Mã mời kiểm thử
+                </label>
+                <input
+                  id="inviteCode"
+                  type="password"
+                  value={inviteCode}
+                  onChange={(event) => setInviteCode(event.target.value)}
+                  className="w-full px-4 py-3 bg-white border-2 border-gray-300 rounded-xl text-gray-900 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/20 outline-none transition-all"
+                  autoComplete="off"
+                  required
+                />
+              </div>
+            )}
+
             {/* Submit button */}
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || inviteRequired === null}
               className="w-full py-3 bg-primary-600 text-white rounded-xl font-bold text-base hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg"
             >
-              {isLoading ? 'Đang tạo tài khoản...' : 'Tạo tài khoản'}
+              {isLoading ? 'Đang tạo tài khoản…' : inviteRequired === null && !policyLoadFailed ? 'Đang tải cấu hình…' : 'Tạo tài khoản'}
             </button>
 
             {/* Terms note */}

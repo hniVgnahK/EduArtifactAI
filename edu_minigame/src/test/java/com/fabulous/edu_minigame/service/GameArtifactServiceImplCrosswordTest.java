@@ -9,12 +9,15 @@ import com.fabulous.edu_minigame.dto.Request.UpdateArtifactRequest;
 import com.fabulous.edu_minigame.dto.Response.ArtifactDetailResponse;
 import com.fabulous.edu_minigame.entity.GameArtifact;
 import com.fabulous.edu_minigame.entity.Lecture;
+import com.fabulous.edu_minigame.exception.AiServiceException;
 import com.fabulous.edu_minigame.repository.GameArtifactRepository;
 import com.fabulous.edu_minigame.repository.LectureRepository;
 import com.fabulous.edu_minigame.repository.UserRepository;
 import com.fabulous.edu_minigame.service.impl.GameArtifactServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -28,6 +31,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -36,7 +41,7 @@ import static org.mockito.Mockito.when;
 
 class GameArtifactServiceImplCrosswordTest {
     private static final String PREVIEW_JSON = """
-            {"success":true,"message":"ok","data":{"size":10,"grid":[],"clues":[
+            {"success":true,"message":"ok","data":{"size":10,"grid":[{"row":5,"col":2,"letter":"P"},{"row":5,"col":3,"letter":"Y"},{"row":5,"col":4,"letter":"T"},{"row":5,"col":5,"letter":"H"},{"row":5,"col":6,"letter":"O"},{"row":5,"col":7,"letter":"N"},{"row":6,"col":4,"letter":"O"},{"row":7,"col":4,"letter":"A"},{"row":8,"col":4,"letter":"N"}],"clues":[
             {"id":1,"direction":"ACROSS","number":1,"clue":"Ngon ngu lap trinh pho bien","answer":"PYTHON","start_row":5,"start_col":2},
             {"id":2,"direction":"DOWN","number":2,"clue":"Mon hoc nghien cuu cac con so","answer":"TOAN","start_row":5,"start_col":4}
             ]},"timestamp":"2026-09-10T00:00:00Z"}
@@ -60,6 +65,22 @@ class GameArtifactServiceImplCrosswordTest {
         verify(context.artifactRepository(), never()).save(any(GameArtifact.class));
     }
 
+    @ParameterizedTest
+    @CsvSource({"429, giới hạn", "503, quá tải", "504, quá nhiều thời gian"})
+    void regeneratePreservesActionableAiFailures(int status, String message) throws Exception {
+        TestContext context = createContext(HttpStatus.valueOf(status));
+        Path lectureFile = Files.writeString(tempDir.resolve("lecture.pdf"), "lecture");
+        when(context.artifactRepository().findById(context.artifactId()))
+                .thenReturn(Optional.of(createArtifact(context.artifactId(), lectureFile)));
+
+        AiServiceException error = assertThrows(AiServiceException.class, () ->
+                context.service().regenerateSingleQuestion(context.artifactId(), 0, regenerateRequest()));
+
+        assertEquals(status, error.getStatus().value());
+        assertTrue(error.getMessage().contains(message));
+        verify(context.artifactRepository(), never()).save(any(GameArtifact.class));
+    }
+
     @Test
     void updateCrosswordSavesOnlyRebuiltContent() throws Exception {
         TestContext context = createContext();
@@ -80,16 +101,21 @@ class GameArtifactServiceImplCrosswordTest {
     }
 
     private TestContext createContext() {
+        return createContext(HttpStatus.OK);
+    }
+
+    private TestContext createContext(HttpStatus status) {
         GameArtifactRepository artifactRepository = mock(GameArtifactRepository.class);
         ObjectMapper objectMapper = new ObjectMapper();
         WebClient webClient = WebClient.builder().exchangeFunction(request -> Mono.just(
-                ClientResponse.create(HttpStatus.OK)
+                ClientResponse.create(status)
                         .header("Content-Type", "application/json")
                         .body(PREVIEW_JSON)
                         .build())).build();
         GameArtifactServiceImpl service = new GameArtifactServiceImpl(
                 mock(LectureRepository.class), artifactRepository, mock(UserRepository.class),
-                webClient, objectMapper);
+                webClient, objectMapper, mock(AccessService.class),
+                new com.fabulous.edu_minigame.service.impl.GameContentServiceImpl(objectMapper), mock(TemplateService.class));
         ReflectionTestUtils.setField(service, "pythonCrosswordRebuildUrl", "http://python/rebuild");
         ReflectionTestUtils.setField(service, "pythonCrosswordRegenerateUrl", "http://python/regenerate");
         return new TestContext(service, artifactRepository, objectMapper, UUID.randomUUID());

@@ -1,5 +1,6 @@
-﻿import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { getParticipant, saveParticipant, clearParticipant } from '../../utils/participantSession';
+import { useState, useEffect, useCallback } from 'react';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { apiService } from '../../services/api';
 import { websocketService } from '../../services/websocket';
@@ -7,30 +8,10 @@ import { useAuth } from '../../context/AuthContext';
 import Leaderboard from '../../components/game/Leaderboard';
 import type { GameRoom, JoinRoomRequest, ParticipantInfo, Leaderboard as LeaderboardType } from '../../types';
 
-const PARTICIPANT_STORAGE_KEY = (roomCode: string) =>
-  `eduartifact_participant_${roomCode}`;
-
-interface StoredParticipant {
-  participantId: string;
-  playerName: string;
-}
-
-function getStoredParticipant(roomCode: string): StoredParticipant | null {
-  try {
-    const raw = localStorage.getItem(PARTICIPANT_STORAGE_KEY(roomCode));
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveStoredParticipant(roomCode: string, participant: StoredParticipant) {
-  localStorage.setItem(PARTICIPANT_STORAGE_KEY(roomCode), JSON.stringify(participant));
-}
-
-function clearStoredParticipant(roomCode: string) {
-  localStorage.removeItem(PARTICIPANT_STORAGE_KEY(roomCode));
-}
+type StoredParticipant = import('../../types').JoinRoomResponse;
+const getStoredParticipant = getParticipant;
+const saveStoredParticipant = saveParticipant;
+const clearStoredParticipant = clearParticipant;
 
 // Format thoi gian gioi han (giay) sang dang "m:ss" de hien thi trong room info card
 function formatTimeLimit(seconds?: number): string {
@@ -67,12 +48,15 @@ export default function GameLobbyPage() {
   const [isJoining, setIsJoining] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardType | null>(null);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
 
   const isHost = Boolean(user && room && user.userId === room.hostUserId);
+  const roomStatus = room?.status;
+  const roomId = room?.id;
 
   const loadRoom = useCallback(async () => {
     if (!code) return;
@@ -105,7 +89,7 @@ export default function GameLobbyPage() {
       // Dùng VITE_PUBLIC_URL từ .env.local để QR code hoạt động trên mobile
       // Fallback về window.location.origin nếu không có biến môi trường
       const baseUrl = import.meta.env.VITE_PUBLIC_URL || window.location.origin;
-      const url = `${baseUrl}/game/join?code=${code}`;
+      const url = `${baseUrl}/game/${code}`;
       const dataUrl = await QRCode.toDataURL(url, {
         width: 280,
         margin: 2,
@@ -121,27 +105,26 @@ export default function GameLobbyPage() {
   useEffect(() => {
     if (!code) return;
     setStoredParticipant(getStoredParticipant(code));
-    loadRoom();
-    generateQRCode();
+    void Promise.resolve().then(loadRoom);
+    void generateQRCode();
   }, [code, loadRoom, generateQRCode]);
 
   // Load leaderboard khi game dang choi (cho host)
   useEffect(() => {
-    if (!isHost || !room || room.status !== 'PLAYING') return;
-    loadLeaderboard();
+    if (!isHost || roomStatus !== 'PLAYING') return;
+    void Promise.resolve().then(loadLeaderboard);
     // Refresh leaderboard moi 5s
     const interval = setInterval(loadLeaderboard, 5000);
     return () => clearInterval(interval);
-  }, [isHost, room?.status, loadLeaderboard]);
+  }, [isHost, roomStatus, loadLeaderboard]);
 
   // Setup WebSocket event listeners - Chi setup MOT LAN khi component mount
   useEffect(() => {
     if (!code) return;
 
-    console.log('[GameLobby] Setting up WebSocket event listeners');
 
     const handleParticipantJoined = (data: any) => {
-      console.log('[GameLobby] participant_joined event received', data);
+
       if (Array.isArray(data?.participants)) {
         setParticipants(data.participants);
       }
@@ -150,55 +133,53 @@ export default function GameLobbyPage() {
       }
     };
 
-    const handleGameStarted = (data: any) => {
-      console.log('[GameLobby] game_started event received', { data });
+    const handleGameStarted = () => {
+
       
       // Doc truc tiep tu localStorage thay vi dung closure stale
       const currentStored = getStoredParticipant(code);
       const currentIsHost = isHost;
-      
-      console.log('[GameLobby] Role check:', { currentIsHost, hasStored: Boolean(currentStored) });
+
       
       // Chi hoc sinh (khong phai host) moi navigate sang trang choi game
       if (currentIsHost) {
         // Host o lai lobby, cap nhat trang thai phong
-        console.log('[GameLobby] Host detected, staying in lobby');
+
         loadRoom();
         return;
       }
       
       // Hoc sinh: phai da join (co storedParticipant) thi moi duoc vao choi
       if (!currentStored) {
-        console.log('[GameLobby] Student without stored participant, cannot navigate');
+
         return;
       }
-      
-      console.log('[GameLobby] Student navigating to play page');
+
       navigate(`/game/${code}/play`);
     };
 
     const handleScoreUpdate = () => {
-      console.log('[GameLobby] score_update event received');
+
       // Cap nhat leaderboard real-time khi co score update
       loadLeaderboard();
     };
 
     const handleGameEnded = () => {
-      console.log('[GameLobby] game_ended event received');
-      setError('Phong choi da duoc dong. Ban khong the tiep tuc tham gia.');
-      if (code) clearStoredParticipant(code);
       setRoom((prev) => (prev ? { ...prev, status: 'FINISHED' } : prev));
       // Load leaderboard cuoi cung
       loadLeaderboard();
     };
 
+    const handleSubscribed = async () => { const latest = await loadRoom(); if (latest?.status === 'PLAYING' && getStoredParticipant(code) && !isHost) navigate(`/game/${code}/play`); };
+    websocketService.on('subscribed', handleSubscribed);
     websocketService.on('participant_joined', handleParticipantJoined);
     websocketService.on('game_started', handleGameStarted);
     websocketService.on('score_update', handleScoreUpdate);
     websocketService.on('game_ended', handleGameEnded);
 
     return () => {
-      console.log('[GameLobby] Cleaning up WebSocket listeners');
+
+      websocketService.off('subscribed', handleSubscribed);
       websocketService.off('participant_joined', handleParticipantJoined);
       websocketService.off('game_started', handleGameStarted);
       websocketService.off('score_update', handleScoreUpdate);
@@ -208,31 +189,25 @@ export default function GameLobbyPage() {
 
   // Connect WebSocket khi room da load va role da xac dinh
   useEffect(() => {
-    if (!code || !room) return;
+    if (!code || !roomId) return;
     
     // Host luon connect ngay, hoc sinh chi connect sau khi da join
     const initialParticipant = getStoredParticipant(code);
     const shouldConnect = isHost || Boolean(initialParticipant);
     
     if (!shouldConnect) {
-      console.log('[GameLobby] Not connecting WebSocket yet - student has not joined');
+
       return;
     }
 
-    console.log('[GameLobby] Connecting WebSocket', { 
-      code, 
-      isHost, 
-      hasStoredParticipant: Boolean(initialParticipant),
-      wsState: websocketService.getState()
-    });
     
     websocketService.connect(code);
 
     return () => {
-      console.log('[GameLobby] Disconnecting WebSocket');
+
       websocketService.disconnect();
     };
-  }, [code, room?.id, isHost, storedParticipant]);
+  }, [code, roomId, isHost, storedParticipant]);
 
   const handleJoinRoom = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,15 +221,12 @@ export default function GameLobbyPage() {
       const response = await apiService.joinRoom(code, request);
       const joinData = response.data;
 
-      const stored: StoredParticipant = {
-        participantId: joinData.participantId,
-        playerName: joinData.playerName,
-      };
+      const stored: StoredParticipant = joinData;
       saveStoredParticipant(code, stored);
       setStoredParticipant(stored);
       
       // Sau khi set storedParticipant, useEffect se tu dong connect WebSocket
-      console.log('[GameLobby] Student joined successfully, stored participant:', stored);
+
       
       await loadRoom();
     } catch (err) {
@@ -313,35 +285,21 @@ export default function GameLobbyPage() {
     }
   };
 
-  // Hoc sinh roi phong: chi xoa thong tin da luu cuc bo va dua ve man hinh nhap ten.
-  // Khong goi API rieng vi backend chua co endpoint xoa participant (tranh bia dat endpoint khong ton tai).
-  // Hoc sinh roi phong: xoa thong tin da luu va dua ve trang nhap ma PIN
-  // (khong giu o lai trang lobby hien tai vi ho da chu dong roi phong nay).
   const handleLeaveRoom = () => {
     if (!code) return;
-    if (!confirm('Ban co chac chan muon roi phong?')) return;
+    if (roomStatus !== 'FINISHED' && !confirm('Bạn có chắc chắn muốn rời phòng?')) return;
     clearStoredParticipant(code);
     setStoredParticipant(null);
     setPlayerName('');
-    navigate('/');
+    navigate('/', { replace: true, state: { showPin: true } });
   };
 
   const handleExportResults = async () => {
-    if (!code || !isHost) return;
+    if (!code || !isHost || isExporting) return;
+    setIsExporting(true);
+    setError('');
     try {
-      const token = localStorage.getItem('eduartifact_token');
-      if (!token) {
-        setError('Can dang nhap de export ket qua');
-        return;
-      }
-      const apiBase = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
-      const response = await fetch(`${apiBase}/rooms/${code}/export`, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) throw new Error('Export that bai');
-
-      const blob = await response.blob();
+      const blob = await apiService.exportRoomResults(code);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -351,7 +309,9 @@ export default function GameLobbyPage() {
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Khong the export ket qua');
+      setError(err instanceof Error ? err.message : 'Không thể xuất kết quả. Vui lòng thử lại.');
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -473,7 +433,7 @@ export default function GameLobbyPage() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="bg-surface-container-lowest shadow-sm border-b border-outline-variant">
-        <div className="max-w-5xl mx-auto px-unit-lg py-unit-md flex justify-between items-center">
+        <div className="max-w-5xl mx-auto px-unit-lg py-unit-md flex justify-between items-center gap-unit-sm">
           <div className="flex items-center gap-unit-sm">
             <div className="w-10 h-10 bg-primary-container rounded-xl flex items-center justify-center shadow-[0_3px_0_#5a00c6]">
               <span className="material-symbols-outlined text-[22px] text-on-primary">stadia_controller</span>
@@ -481,13 +441,13 @@ export default function GameLobbyPage() {
             <span className="font-rubik text-headline-sm text-on-surface">EduArtifact</span>
           </div>
           <div className="flex items-center gap-unit-sm">
-            {!isHost && hasJoined && !roomFinished && (
+            {!isHost && hasJoined && (
               <button
                 onClick={handleLeaveRoom}
                 className="px-unit-md py-unit-xs bg-surface-container text-on-surface-variant rounded-xl font-rubik text-label-md hover:bg-surface-container-high transition-colors flex items-center gap-unit-2xs"
               >
                 <span className="material-symbols-outlined text-[18px]">logout</span>
-                Rời phòng
+                {roomFinished ? 'Về trang nhập PIN' : 'Rời phòng'}
               </button>
             )}
             {isHost && !roomFinished && (
@@ -499,6 +459,16 @@ export default function GameLobbyPage() {
                 <span className="material-symbols-outlined text-[18px]">close</span>
                 {isClosing ? 'Đang đóng...' : 'Đóng phòng'}
               </button>
+            )}
+            {isHost && roomFinished && (
+              <Link
+                to="/artifacts"
+                replace
+                className="px-unit-md py-unit-xs bg-surface-container text-on-surface rounded-xl font-rubik text-label-md hover:bg-surface-container-high transition-colors flex items-center gap-unit-2xs"
+              >
+                <span aria-hidden="true" className="material-symbols-outlined text-[18px]">arrow_back</span>
+                Về danh sách bài giảng
+              </Link>
             )}
           </div>
         </div>
@@ -629,10 +599,12 @@ export default function GameLobbyPage() {
             {isHost && (room.status === 'PLAYING' || roomFinished) && (
               <button
                 onClick={handleExportResults}
-                className="w-full py-unit-sm px-unit-md bg-surface-container-lowest border-2 border-outline-variant text-on-surface rounded-xl font-rubik text-label-lg hover:bg-surface-container transition-colors flex items-center justify-center gap-unit-xs"
+                disabled={isExporting}
+                aria-busy={isExporting}
+                className="w-full py-unit-sm px-unit-md bg-surface-container-lowest border-2 border-outline-variant text-on-surface rounded-xl font-rubik text-label-lg hover:bg-surface-container transition-colors flex items-center justify-center gap-unit-xs disabled:opacity-50"
               >
                 <span className="material-symbols-outlined text-[20px]">download</span>
-                Export kết quả (Excel)
+                {isExporting ? 'Đang xuất Excel…' : 'Xuất kết quả (Excel)'}
               </button>
             )}
           </div>
@@ -695,7 +667,7 @@ export default function GameLobbyPage() {
               <div className="w-3 h-3 bg-primary rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
             </div>
             <p className="font-rubik text-headline-sm text-on-surface">
-              Đang chờ giáo viên bắt đầu trò chơi...
+              Đang chờ người tạo trò chơi bắt đầu…
             </p>
           </div>
         )}
@@ -707,9 +679,13 @@ export default function GameLobbyPage() {
           </div>
         )}
 
-        {roomFinished && !isHost && (
+        {roomFinished && (
           <div className="mt-unit-lg bg-surface-container rounded-3xl p-unit-lg text-center">
-            <p className="font-rubik text-headline-sm text-on-surface-variant">Phòng chơi đã kết thúc.</p>
+            <p role="status" className="font-rubik text-headline-sm text-on-surface-variant">Phòng đã kết thúc.</p>
+            {isHost && <button onClick={() => navigate(`/game/${code}/awards`)}
+              className="mt-4 rounded-xl bg-primary-container px-6 py-3 font-semibold text-on-primary">
+              Trình chiếu vinh danh
+            </button>}
           </div>
         )}
       </main>

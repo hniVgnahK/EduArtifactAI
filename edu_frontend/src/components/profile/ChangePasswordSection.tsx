@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChangePasswordRequest } from '../../types';
 import { apiService } from '../../services/api';
 
@@ -14,6 +14,15 @@ export default function ChangePasswordSection() {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordMode, setPasswordMode] = useState<'loading' | 'local' | 'google' | 'error'>('loading');
+
+  useEffect(() => {
+    let active = true;
+    apiService.getUserProfile().then(({data}) => {
+      if (active) setPasswordMode(data.hasLocalPassword === false ? 'google' : 'local');
+    }).catch(() => { if (active) setPasswordMode('error'); });
+    return () => { active = false; };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,7 +71,10 @@ export default function ChangePasswordSection() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-unit-lg">
+      {passwordMode === 'loading' && <p role="status">Đang tải thông tin tài khoản…</p>}
+      {passwordMode === 'google' && <p>Tài khoản này đăng nhập qua Google. Hãy đổi hoặc khôi phục mật khẩu trong tài khoản Google.</p>}
+      {passwordMode === 'error' && <p role="alert" className="text-error">Không tải được thông tin tài khoản. Hãy tải lại trang để thử lại.</p>}
+      {passwordMode === 'local' && <form onSubmit={handleSubmit} className="space-y-unit-lg">
         <div>
           <label className="block font-jakarta text-label-lg text-on-surface mb-unit-xs">
             Mật khẩu hiện tại
@@ -147,7 +159,7 @@ export default function ChangePasswordSection() {
         >
           {isLoading ? 'Đang lưu...' : 'Đổi mật khẩu'}
         </button>
-      </form>
+      </form>}
     </div>
   );
 }

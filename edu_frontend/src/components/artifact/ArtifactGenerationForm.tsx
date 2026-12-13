@@ -1,10 +1,11 @@
-import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
+import type { TemplateSetting } from '../../types/gameSession';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api';
 import Button3D from '../ui/Button3D';
 
-const ACCEPTED_EXTENSIONS = ['.pdf', '.pptx'];
-const MAX_FILE_SIZE_MB = 10;
+const ACCEPTED_EXTENSIONS = ['.pdf', '.pptx', '.docx'];
+const MAX_FILE_SIZE_MB = 50;
 
 type ArtifactType = 'SPEED_QUIZ' | 'MATCHING_PAIR' | 'CROSSWORD';
 type CrosswordSize = 10 | 12 | 15;
@@ -58,6 +59,8 @@ function getCrosswordQuestionCount(size: CrosswordSize): number {
  */
 export default function ArtifactGenerationForm({ cancelHref }: ArtifactGenerationFormProps) {
   const navigate = useNavigate();
+  const [templates, setTemplates] = useState<TemplateSetting[]>([]);
+  const [templatesLoaded, setTemplatesLoaded] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<FormState>({
     file: null,
@@ -75,6 +78,17 @@ export default function ArtifactGenerationForm({ cancelHref }: ArtifactGeneratio
   const [fileError, setFileError] = useState('');
   const [submitError, setSubmitError] = useState('');
 
+  useEffect(() => {
+    let active = true;
+    Promise.all([apiService.getTemplates(), apiService.getUserPreferences()]).then(([settings, preferences]) => {
+      if (!active) return;
+      setTemplates(settings); setTemplatesLoaded(true);
+      const first = settings.find(item => item.enabled);
+      if (first) setForm(previous => ({ ...previous, artifactType: first.artifactType as ArtifactType, numQuestions: first.defaultCount, timePerQuestion: first.artifactType === 'SPEED_QUIZ' ? first.defaultSeconds : 15, difficulty: preferences.data.defaultDifficulty, language: preferences.data.defaultLanguage }));
+    }).catch(() => { if (active) setSubmitError('Không tải được cấu hình. Vui lòng tải lại trang.'); });
+    return () => { active = false; };
+  }, []);
+
   const updateField = <K extends keyof FormState>(field: K, value: FormState[K]) => {
     setForm((previous) => ({ ...previous, [field]: value }));
   };
@@ -90,7 +104,7 @@ export default function ArtifactGenerationForm({ cancelHref }: ArtifactGeneratio
     const extension = getExtension(file.name);
 
     if (!ACCEPTED_EXTENSIONS.includes(extension)) {
-      setFileError('Chỉ hỗ trợ tệp PDF hoặc PPTX.');
+      setFileError('Chỉ hỗ trợ PDF, PPTX và DOCX. Hãy chuyển tệp .doc hoặc .ppt sang định dạng mới.');
       clearFile(false);
       return;
     }
@@ -135,7 +149,8 @@ export default function ArtifactGenerationForm({ cancelHref }: ArtifactGeneratio
     setForm((previous) => ({
       ...previous,
       artifactType,
-      numQuestions: artifactType === 'MATCHING_PAIR' ? Math.max(4, previous.numQuestions) : previous.numQuestions,
+      numQuestions: templates.find(item => item.artifactType === artifactType)?.defaultCount || previous.numQuestions,
+      timePerQuestion: artifactType === 'SPEED_QUIZ' ? templates.find(item => item.artifactType === artifactType)?.defaultSeconds || 15 : previous.timePerQuestion,
     }));
   };
 
@@ -220,9 +235,9 @@ export default function ArtifactGenerationForm({ cancelHref }: ArtifactGeneratio
             <span className="material-symbols-outlined text-[40px] text-primary" aria-hidden="true">upload_file</span>
             <p className="mt-unit-sm font-rubik text-headline-sm text-on-surface">Tải bài giảng lên</p>
             <p className="mx-auto mt-unit-xs max-w-lg font-jakarta text-body-sm text-on-surface-variant">
-              Kéo thả tệp vào đây hoặc bấm để chọn tệp PDF, PPTX.
+              Kéo thả hoặc chọn tệp PDF, PPTX hay DOCX. Với PDF scan, hãy nhận dạng chữ (OCR) trước khi tải lên.
             </p>
-            <p className="mt-unit-xs font-jakarta text-body-sm text-on-surface-variant">Tối đa 10 MB; AI đọc tối đa 20 trang hoặc slide.</p>
+            <p className="mt-unit-xs font-jakarta text-body-sm text-on-surface-variant">Tối đa 50 MB và 50 trang/slide; có đọc ghi chú PowerPoint.</p>
           </>
         )}
       </div>
@@ -239,7 +254,7 @@ export default function ArtifactGenerationForm({ cancelHref }: ArtifactGeneratio
               <legend className="mb-unit-xs font-rubik text-label-md text-on-surface">Loại minigame</legend>
               <div className="grid gap-unit-sm md:grid-cols-3">
                 {GAME_TYPES.map((gameType) => (
-                  <button key={gameType.value} type="button" onClick={() => selectGameType(gameType.value)} disabled={isSubmitting} className={`rounded-2xl border-2 p-unit-md text-left transition ${form.artifactType === gameType.value ? 'border-primary bg-primary-fixed/50' : 'border-outline-variant bg-surface-container-lowest hover:border-primary'}`}>
+                  <button key={gameType.value} type="button" onClick={() => selectGameType(gameType.value)} disabled={isSubmitting || !templatesLoaded || !templates.find(item => item.artifactType === gameType.value)?.enabled} className={`rounded-2xl border-2 p-unit-md text-left transition ${form.artifactType === gameType.value ? 'border-primary bg-primary-fixed/50' : 'border-outline-variant bg-surface-container-lowest hover:border-primary'}`}>
                     <span className="block font-rubik text-label-md text-on-surface">{gameType.label}</span>
                     <span className="mt-unit-2xs block font-jakarta text-body-sm text-on-surface-variant">{gameType.description}</span>
                   </button>
@@ -308,17 +323,17 @@ export default function ArtifactGenerationForm({ cancelHref }: ArtifactGeneratio
             <label className="block">
               <span className="mb-unit-xs block font-rubik text-label-md text-on-surface">Độ khó</span>
               <select value={form.difficulty} onChange={(event) => updateField('difficulty', event.target.value)} disabled={isSubmitting} className={inputClassName}>
-                <option value="Dễ">Dễ</option>
-                <option value="Trung bình">Trung bình</option>
-                <option value="Khó">Khó</option>
-                <option value="Rất khó">Rất khó</option>
+                <option value="easy">Dễ</option>
+                <option value="medium">Trung bình</option>
+                <option value="hard">Khó</option>
+                <option value="very_hard">Rất khó</option>
               </select>
             </label>
             <label className="block">
               <span className="mb-unit-xs block font-rubik text-label-md text-on-surface">Ngôn ngữ</span>
               <select value={form.language} onChange={(event) => updateField('language', event.target.value)} disabled={isSubmitting} className={inputClassName}>
-                <option value="Tiếng Việt">Tiếng Việt</option>
-                <option value="Tiếng Anh">Tiếng Anh</option>
+                <option value="vi">Tiếng Việt</option>
+                <option value="en">Tiếng Anh</option>
               </select>
             </label>
             <label className="block sm:col-span-2">
@@ -346,7 +361,7 @@ export default function ArtifactGenerationForm({ cancelHref }: ArtifactGeneratio
                 Hủy
               </button>
             )}
-            <Button3D type="submit" variant="primary" disabled={isSubmitting} className="w-full sm:w-auto">
+            <Button3D type="submit" variant="primary" disabled={isSubmitting || !templatesLoaded || !templates.find(item => item.artifactType === form.artifactType)?.enabled} className="w-full sm:w-auto">
               {isSubmitting ? 'Đang tạo minigame...' : 'Tạo minigame'}
             </Button3D>
           </div>
